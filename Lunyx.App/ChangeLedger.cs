@@ -26,7 +26,22 @@ public static class ChangeLedger
     {
         using var fileLock = await FileLock.AcquireAsync(LockTimeout);
         var document = await ReadDocumentAsync();
+        if (document.Entries.Any(x => x.Id == entry.Id)) return;
         document.Entries.Add(entry);
+        await WriteDocumentAsync(document);
+    }
+
+    /// <summary>Grava vários itens com uma única escrita do ledger (evita reescrever o JSON por tweak).</summary>
+    public static async Task AddRangeAsync(IReadOnlyList<ChangeEntry> entries)
+    {
+        if (entries.Count == 0) return;
+        using var fileLock = await FileLock.AcquireAsync(LockTimeout);
+        var document = await ReadDocumentAsync();
+        var existing = document.Entries.Select(x => x.Id).ToHashSet();
+        foreach (var entry in entries)
+        {
+            if (existing.Add(entry.Id)) document.Entries.Add(entry);
+        }
         await WriteDocumentAsync(document);
     }
 

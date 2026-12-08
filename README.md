@@ -29,6 +29,7 @@ Aplicativo desktop para Windows, com foco em diagnóstico, otimização segura e
 - [x] Detecção automática de jogo com sessão automática e prioridade de processo
 - [x] HAGS, efeitos visuais e gerenciador de inicialização com backup
 - [x] Benchmark de frametime via PresentMon (opcional, não incluso)
+- [x] Comparação A/B automática: mede sem sessão, aplica a Gaming Session, mede de novo e mostra o delta
 - [x] Verificação de divergência (drift) do histórico
 - [x] Perfil por jogo: GPU dedicada + fullscreen exclusivo por executável, permanente e restaurável
 - [x] Exportação dos backups em ZIP e retenção de backups antigos
@@ -40,6 +41,11 @@ Aplicativo desktop para Windows, com foco em diagnóstico, otimização segura e
 - [x] Testes automatizados dos serviços
 - [x] Smoke de interface renderizando todas as páginas em PNG + texto
 - [x] Snapshot do sistema com comparação entre capturas
+- [x] Presets de sessão por intenção (Competitivo, Equilibrado, Áudio/produção) e rótulo de evidência por tweak (comprovado, situacional, baixo impacto, evidência fraca)
+- [x] Detecção somente leitura de jogos instalados (Steam, Epic e GOG) para preencher perfil/watcher
+- [x] Relatório HTML local único (snapshot, histórico e benchmarks A/B) para suporte e comparação
+- [x] Verificação manual de atualizações via GitHub Releases (só sob clique; nenhum dado do PC é enviado)
+- [x] CI no GitHub Actions (build + testes em runner Windows a cada push/pull request)
 
 ## Modelo de alterações
 
@@ -67,6 +73,8 @@ Inicia uma sessão temporária que aplica, com backup individual e verificação
 - resolução de timer de 0,5 ms enquanto a sessão durar.
 
 Ao encerrar, cada valor é restaurado em ordem inversa. Se o aplicativo fechar inesperadamente, a próxima abertura detecta os ajustes pendentes e oferece restauração. Conflitos são reportados e nunca sobrescritos sem confirmação.
+
+Presets por intenção ficam na mesma página: **Competitivo** marca tudo; **Equilibrado** remove Ultimate Performance e timer (menos calor/consumo); **Áudio/produção** remove a reserva multimídia zerada, a elevação da task Games e o timer (protege áudio/DPC). Desmarcar manualmente continua mandando. Cada tweak tem rótulo de evidência — COMPROVADO, SITUACIONAL, BAIXO IMPACTO ou EVIDÊNCIA FRACA — para separar ganho real de placebo provável.
 
 ## Perfil por jogo
 
@@ -109,12 +117,16 @@ Com um executável escolhido, o monitor (consulta a cada 5 s) detecta a abertura
 
 Só funciona com o aplicativo aberto; se ele fechar, a recuperação normal da sessão assume.
 
+O botão "Detectar jogos instalados" procura executáveis em Steam (`libraryfolders.vdf` + manifestos), Epic (manifestos `.item`) e GOG (registro), somente leitura, e preenche o caminho do perfil e do benchmark.
+
 ## Gráficos, efeitos, inicialização e benchmark
 
 - **HAGS** — mostra o estado de `HwSchMode` e alterna entre ativado/desativado. Requer reinício e administrador; reversível no histórico.
 - **Efeitos visuais** — aplica "melhor desempenho" (animações e transparência) em lote, com restauração pelo histórico.
 - **Inicialização** — lista entradas Run de HKCU/HKLM, permite desativar as desmarcadas com backup e restaurar depois; arquivos da pasta Inicializar são apenas listados.
 - **Benchmark** — mede 60 s de frametime via PresentMon (FPS médio, 1% low, 0,1% low, P99 e desvio) e guarda as últimas medições. O PresentMon não é incluso nem baixado automaticamente; informe o caminho do executável.
+- **A/B** — "A/B com/sem sessão (30 s ×2)": mede sem sessão, aplica os ajustes marcados, mede de novo, encerra/restaura a sessão e mostra o delta percentual de FPS médio e lows. Exige sessão limpa (sem pendência) e o jogo na mesma cena nas duas medições.
+- **Relatório** — "Exportar relatório (HTML)" no histórico gera um arquivo único local com snapshot (se houver análise nesta sessão), comparações A/B, medições e o histórico de alterações.
 
 ## Primeira execução e acessibilidade
 
@@ -153,7 +165,7 @@ O modo resgate restaura os ajustes temporários pendentes sem abrir a janela pri
 - Não apaga Downloads, Documentos, a Lixeira nem arquivos recentes. Caches de navegador, Prefetch e shader só são removidos se a categoria avançada correspondente for marcada.
 - Duplicados encontrados são movidos para a quarentena em `%LOCALAPPDATA%\Lunyx\Quarantine`, nunca apagados direto. O hash é recalculado antes de mover; só a purga explícita da quarentena libera espaço.
 - Backups de registro incluem um export `.reg` da chave que contém o valor alterado, útil para resgate manual. Ele fica apenas em `%LOCALAPPDATA%\Lunyx\Backups`, com ACL do usuário, e não é enviado para fora.
-- Nenhum dado é enviado para fora do computador.
+- Nenhum dado do computador é enviado para fora. A única saída de rede é a verificação manual de atualizações ("Verificar atualizações" na barra lateral), feita só quando você clica; ela apenas consulta a última release no GitHub.
 - Não existe botão de restauração universal: cada reversão exige backup e rotina própria validada.
 
 ## Requisitos

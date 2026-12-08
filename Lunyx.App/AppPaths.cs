@@ -23,6 +23,7 @@ public static class AppPaths
     public static string QuarantineRoot => Path.Combine(RootDirectory, "Quarantine");
     public static string SnapshotDirectory => Path.Combine(DataDirectory, "Snapshots");
     public static string BenchmarkPath => Path.Combine(DataDirectory, "benchmarks.json");
+    public static string BenchmarkComparisonPath => Path.Combine(DataDirectory, "benchmark-comparisons.json");
     public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public static string LedgerPath => Path.Combine(DataDirectory, "change-ledger.json");
     public static string SessionJournalPath => Path.Combine(DataDirectory, "active-session.json");

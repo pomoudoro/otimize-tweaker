@@ -11,6 +11,8 @@ public sealed record HistoryCheckResult(IReadOnlyList<HistoryCheckItem> Items)
 
 public sealed class HistoryVerificationService
 {
+    private const int MaxParallel = 4;
+
     private readonly IReadOnlyDictionary<ChangeKind, IChangeExecutor> _executors;
 
     public HistoryVerificationService(IReadOnlyDictionary<ChangeKind, IChangeExecutor>? executors = null) =>
@@ -18,37 +20,53 @@ public sealed class HistoryVerificationService
 
     public async Task<HistoryCheckResult> CheckAsync(CancellationToken cancellationToken = default)
     {
-        var entries = await ChangeLedger.ReadAsync();
-        var items = new List<HistoryCheckItem>();
+        var entries = (await ChangeLedger.ReadAsync())
+            .Where(entry => !string.IsNullOrWhiteSpace(entry.BackupPath) &&
+                            _executors.ContainsKey(entry.Kind))
+            .ToArray();
 
-        foreach (var entry in entries)
+        // Cada verificação pode disparar processos externos (powercfg/schtasks);
+        // limitar a concorrência mantém a ordem dos itens sem serializar tudo.
+        using var gate = new SemaphoreSlim(MaxParallel, MaxParallel);
+        var tasks = entries.Select(async entry =>
         {
-            if (string.IsNullOrWhiteSpace(entry.BackupPath) ||
-                !_executors.TryGetValue(entry.Kind, out var executor)) continue;
-
+            await gate.WaitAsync(cancellationToken);
             try
             {
-                var current = await executor.ReadCurrentStateAsync(entry, cancellationToken);
-                if (current == entry.AppliedState)
-                    items.Add(new(entry.Id, entry.Action, "Aplicado, como registrado.", true));
-                else if (current == entry.OriginalState)
-                    items.Add(new(entry.Id, entry.Action,
-                        entry.State == ChangeStatus.Restored
-                            ? "Restaurado, como registrado."
-                            : "Já está no estado original (restaurado ou alterado por fora).", true));
-                else if (entry.Kind == ChangeKind.TimerResolution)
-                    items.Add(new(entry.Id, entry.Action,
-                        "Timer global; estado efetivo atual: " + current, true));
-                else
-                    items.Add(new(entry.Id, entry.Action,
-                        "Estado atual difere do registrado: " + current, false));
+                return await CheckEntryAsync(entry, cancellationToken);
             }
-            catch (Exception ex)
+            finally
             {
-                items.Add(new(entry.Id, entry.Action, "Falha ao verificar: " + ex.Message, false));
+                gate.Release();
             }
-        }
+        }).ToArray();
 
+        var items = await Task.WhenAll(tasks);
         return new HistoryCheckResult(items);
+    }
+
+    private async Task<HistoryCheckItem> CheckEntryAsync(ChangeEntry entry, CancellationToken cancellationToken)
+    {
+        var executor = _executors[entry.Kind];
+        try
+        {
+            var current = await executor.ReadCurrentStateAsync(entry, cancellationToken);
+            if (current == entry.AppliedState)
+                return new(entry.Id, entry.Action, "Aplicado, como registrado.", true);
+            if (current == entry.OriginalState)
+                return new(entry.Id, entry.Action,
+                    entry.State == ChangeStatus.Restored
+                        ? "Restaurado, como registrado."
+                        : "Já está no estado original (restaurado ou alterado por fora).", true);
+            if (entry.Kind == ChangeKind.TimerResolution)
+                return new(entry.Id, entry.Action,
+                    "Timer global; estado efetivo atual: " + current, true);
+            return new(entry.Id, entry.Action,
+                "Estado atual difere do registrado: " + current, false);
+        }
+        catch (Exception ex)
+        {
+            return new(entry.Id, entry.Action, "Falha ao verificar: " + ex.Message, false);
+        }
     }
 }

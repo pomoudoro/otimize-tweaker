@@ -25,6 +25,30 @@ public sealed record BenchmarkRecord(DateTimeOffset At, string Process, Benchmar
         $"1% low {Result.OnePercentLowFps:F1} | 0,1% low {Result.PointOnePercentLowFps:F1}";
 }
 
+/// <summary>Delta A/B: baseline sem sessão versus mesma medição com a sessão aplicada.</summary>
+public sealed record BenchmarkComparison(
+    DateTimeOffset At,
+    BenchmarkResult Baseline,
+    BenchmarkResult WithSession,
+    string SessionMessage,
+    int TweakCount)
+{
+    public double AverageFpsDeltaPercent => Percent(Baseline.AverageFps, WithSession.AverageFps);
+    public double OnePercentLowDeltaPercent => Percent(Baseline.OnePercentLowFps, WithSession.OnePercentLowFps);
+    public double PointOnePercentLowDeltaPercent => Percent(Baseline.PointOnePercentLowFps, WithSession.PointOnePercentLowFps);
+
+    public string Summary =>
+        $"A/B em {At.LocalDateTime:dd/MM/yyyy HH:mm} ({TweakCount} ajuste(s) de sessão)\n" +
+        $"Sem sessão: {Baseline.AverageFps:F1} FPS · 1% low {Baseline.OnePercentLowFps:F1} · 0,1% low {Baseline.PointOnePercentLowFps:F1}\n" +
+        $"Com sessão: {WithSession.AverageFps:F1} FPS · 1% low {WithSession.OnePercentLowFps:F1} · 0,1% low {WithSession.PointOnePercentLowFps:F1}\n" +
+        $"Delta: FPS {(AverageFpsDeltaPercent >= 0 ? "+" : "")}{AverageFpsDeltaPercent:F1}% · " +
+        $"1% low {(OnePercentLowDeltaPercent >= 0 ? "+" : "")}{OnePercentLowDeltaPercent:F1}% · " +
+        $"0,1% low {(PointOnePercentLowDeltaPercent >= 0 ? "+" : "")}{PointOnePercentLowDeltaPercent:F1}%";
+
+    private static double Percent(double before, double after) =>
+        before == 0 ? 0 : (after - before) / before * 100d;
+}
+
 public static class BenchmarkService
 {
     public static string? FindPresentMon(params string?[] candidates)
@@ -163,6 +187,61 @@ public static class BenchmarkService
 
     public static async Task<IReadOnlyList<BenchmarkRecord>> ListRecordsAsync() =>
         await JsonFile.ReadAsync<BenchmarkRecord[]>(AppPaths.BenchmarkPath) ?? Array.Empty<BenchmarkRecord>();
+
+    /// <summary>Compara o mesmo processo sem sessão (A) e com a sessão aplicada (B).</summary>
+    public static async Task<BenchmarkComparison> RunComparisonAsync(string presentMonPath, string processName,
+        IReadOnlyList<TweakDefinition> tweaks, TimeSpan durationPerRun, CancellationToken cancellationToken = default)
+    {
+        // O EndAsync do fluxo restauraria qualquer pendência; por isso o A/B exige sessão limpa.
+        if ((await RecoveryService.InspectAsync()).HasPending)
+            throw new InvalidOperationException("Já existe sessão pendente. Encerre e restaure antes do teste A/B.");
+
+        var session = new GamingSessionService();
+        return await RunComparisonCoreAsync(
+            () => RunAsync(presentMonPath, processName, durationPerRun, cancellationToken),
+            selected => session.StartAsync(selected, cancellationToken),
+            () => session.EndAsync(cancellationToken: cancellationToken),
+            tweaks, cancellationToken);
+    }
+
+    /// <summary>Núcleo testável do A/B: mede A, abre a sessão, mede B e sempre encerra a sessão.</summary>
+    public static async Task<BenchmarkComparison> RunComparisonCoreAsync(
+        Func<Task<BenchmarkResult>> measureAsync,
+        Func<IReadOnlyList<TweakDefinition>, Task<SessionResult>> startAsync,
+        Func<Task<SessionResult>> endAsync,
+        IReadOnlyList<TweakDefinition> tweaks,
+        CancellationToken cancellationToken = default)
+    {
+        var baseline = await measureAsync();
+        var session = await startAsync(tweaks);
+        BenchmarkResult withSession;
+        try
+        {
+            withSession = await measureAsync();
+        }
+        finally
+        {
+            // Mesmo se a medição B falhar, a sessão não fica aberta.
+            await endAsync();
+        }
+
+        var comparison = new BenchmarkComparison(
+            DateTimeOffset.Now, baseline, withSession, session.Message, tweaks.Count);
+        await AddComparisonAsync(comparison);
+        cancellationToken.ThrowIfCancellationRequested();
+        return comparison;
+    }
+
+    public static async Task AddComparisonAsync(BenchmarkComparison comparison)
+    {
+        var records = (await ListComparisonRecordsAsync()).ToList();
+        records.Add(comparison);
+        await JsonFile.WriteAtomicAsync(AppPaths.BenchmarkComparisonPath, records.TakeLast(50).ToArray());
+    }
+
+    public static async Task<IReadOnlyList<BenchmarkComparison>> ListComparisonRecordsAsync() =>
+        await JsonFile.ReadAsync<BenchmarkComparison[]>(AppPaths.BenchmarkComparisonPath)
+        ?? Array.Empty<BenchmarkComparison>();
 
     private static bool MatchesApplication(string value, string filter)
     {

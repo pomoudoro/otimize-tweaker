@@ -74,7 +74,6 @@ public sealed class GamingSessionService
                 try
                 {
                     var entry = await executor.ApplyAsync(tweak, journal.SessionId, cancellationToken);
-                    await ChangeLedger.AddAsync(entry);
                     entries.Add(entry);
                     journal.EntryIds.Add(entry.Id);
                     await WriteJournalAsync(journal);
@@ -100,20 +99,33 @@ public sealed class GamingSessionService
                         State = ChangeStatus.Failed,
                         Error = ex.Message
                     };
-                    await ChangeLedger.AddAsync(failed);
                     entries.Add(failed);
                     journal.EntryIds.Add(failed.Id);
                     await WriteJournalAsync(journal);
                 }
             }
 
+            // Uma única escrita do ledger para a sessão inteira. O journal (já gravado
+            // item a item) preserva o contexto se o processo cair no meio do caminho.
+            var ledgerFailed = false;
+            try
+            {
+                await ChangeLedger.AddRangeAsync(entries);
+            }
+            catch (Exception ex)
+            {
+                ledgerFailed = true;
+                AppLog.Error("Falha ao gravar as entradas da sessão no histórico", ex);
+            }
+
             var failures = entries.Count(entry => entry.State == ChangeStatus.Failed);
             if (!entries.Any(entry => entry.NeedsRestore))
                 await DeleteJournalAsync();
-            var message = failures == 0
+            var message = failures == 0 && !ledgerFailed
                 ? $"Sessão iniciada. {entries.Count} ajuste(s) aplicado(s) e verificado(s)."
-                : $"Sessão iniciada com {failures} falha(s) de {entries.Count} ajuste(s).";
-            return new(failures == 0, message, entries);
+                : $"Sessão iniciada com {failures} falha(s) de {entries.Count} ajuste(s)." +
+                  (ledgerFailed ? " As entradas não foram gravadas no histórico; use o modo resgate se precisar restaurar." : "");
+            return new(failures == 0 && !ledgerFailed, message, entries);
         }
         finally
         {

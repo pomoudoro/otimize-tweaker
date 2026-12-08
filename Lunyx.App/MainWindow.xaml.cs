@@ -51,15 +51,19 @@ public sealed class SessionTweakItem
 
     public string Badge => RequiresAdmin
         ? "ADMIN"
-        : Tweak.Kind == ChangeKind.TimerResolution ? "BAIXO IMPACTO" : "RECOMENDADO";
+        : TweakEvidenceInfo.Label(Tweak.Evidence);
 
     public Brush BadgeBrush => new SolidColorBrush(RequiresAdmin
         ? Color.FromRgb(242, 201, 138)
-        : Color.FromRgb(114, 224, 193));
+        : Tweak.Evidence is TweakEvidence.LowImpact or TweakEvidence.PlaceboLikely
+            ? Color.FromRgb(140, 154, 175)
+            : Color.FromRgb(114, 224, 193));
 
     public Brush BadgeBackground => new SolidColorBrush(RequiresAdmin
         ? Color.FromRgb(58, 46, 23)
-        : Color.FromRgb(23, 53, 44));
+        : Tweak.Evidence is TweakEvidence.LowImpact or TweakEvidence.PlaceboLikely
+            ? Color.FromRgb(30, 41, 59)
+            : Color.FromRgb(23, 53, 44));
 }
 
 public sealed class CleanupCategoryItem
@@ -172,6 +176,7 @@ public partial class MainWindow : Window
     private readonly HashSet<Guid> _autoPriorityEntries = new();
     private string? _autoSessionId;
     private TweakDefinition[] _watchedTweaks = Array.Empty<TweakDefinition>();
+    private readonly List<GameCandidate> _discoveredGames = new();
     private readonly SemaphoreSlim _autoGate = new(1, 1);
     private bool _benchmarkRunning;
     private bool _isBusy;
@@ -279,6 +284,42 @@ public partial class MainWindow : Window
     private void NavHistory_Click(object sender, RoutedEventArgs e) =>
         ShowPage("history", "TRANSPARÊNCIA", "Resultados e restauração.",
             "Histórico local, com separação entre ações permanentes e temporárias.");
+
+    private async void CheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        SetBusy(true, "Verificando atualizações no GitHub...");
+        try
+        {
+            var info = await UpdateCheckService.CheckAsync();
+            if (info is null)
+            {
+                MessageBox.Show(this,
+                    "Não foi possível verificar agora (sem internet, rate limit do GitHub ou nenhuma release publicada).",
+                    "Lunyx", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            if (!info.IsNewer)
+            {
+                MessageBox.Show(this, info.Summary, "Lunyx", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var answer = MessageBox.Show(this,
+                info.Summary + "\n\nAbrir a página da release no GitHub?",
+                "Lunyx", MessageBoxButton.YesNo, MessageBoxImage.Question);
+            if (answer == MessageBoxResult.Yes && !string.IsNullOrWhiteSpace(info.Url))
+                Process.Start(new ProcessStartInfo(info.Url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Error("Falha ao verificar atualizações", ex);
+            MessageBox.Show(this, "Falha ao verificar atualizações: " + ex.Message, "Lunyx",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { SetBusy(false); }
+    }
 
     private void OpenGlossary_Click(object sender, RoutedEventArgs e)
     {
@@ -1097,6 +1138,68 @@ public partial class MainWindow : Window
         }
     }
 
+    private async void RunABBenchmark_Click(object sender, RoutedEventArgs e)
+    {
+        if (_benchmarkRunning || _isBusy) return;
+        var presentMon = PresentMonPath.Text.Trim();
+        var process = BenchmarkProcess.Text.Trim();
+        if (!File.Exists(presentMon))
+        {
+            BenchmarkDetails.Text = "Informe o caminho do PresentMon.exe. Ele não é baixado automaticamente.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(process))
+        {
+            BenchmarkDetails.Text = "Informe o processo do jogo, sem .exe.";
+            return;
+        }
+
+        var selectedTweaks = (SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>
+                              ?? Array.Empty<SessionTweakItem>())
+            .Where(item => item.IsSelected).Select(item => item.Tweak).ToArray();
+        if (selectedTweaks.Length == 0)
+        {
+            BenchmarkDetails.Text = "Marque ao menos um ajuste de sessão para o teste A/B.";
+            return;
+        }
+
+        var recovery = await RecoveryService.InspectAsync();
+        if (recovery.HasPending)
+        {
+            BenchmarkDetails.Text = "Já existe sessão pendente. Encerre e restaure antes do A/B, para não misturar as medições.";
+            return;
+        }
+
+        _benchmarkRunning = true;
+        RunBenchmarkButton.IsEnabled = false;
+        RunABBenchmarkButton.IsEnabled = false;
+        SetBusy(true, "A/B: 30 s sem sessão, depois 30 s com sessão. Mantenha o jogo na mesma cena...");
+        try
+        {
+            var comparison = await BenchmarkService.RunComparisonAsync(
+                presentMon, process, selectedTweaks, TimeSpan.FromSeconds(30));
+            await BenchmarkService.AddRecordAsync(comparison.Baseline, process + " (A/B sem sessão)");
+            await BenchmarkService.AddRecordAsync(comparison.WithSession, process + " (A/B com sessão)");
+            BenchmarkDetails.Text = comparison.Summary +
+                "\n\n" + comparison.SessionMessage +
+                "\nA sessão foi encerrada e restaurada ao final do teste B.";
+            await RefreshSessionUiAsync();
+            await RefreshHistoryAsync();
+        }
+        catch (Exception ex)
+        {
+            BenchmarkDetails.Text = "Falha no A/B: " + ex.Message +
+                "\nSe a sessão tiver sido aberta, ela é encerrada no próprio fluxo; confira o histórico.";
+        }
+        finally
+        {
+            _benchmarkRunning = false;
+            RunBenchmarkButton.IsEnabled = true;
+            RunABBenchmarkButton.IsEnabled = true;
+            SetBusy(false);
+        }
+    }
+
     private async void RefreshBenchmarkHistory_Click(object sender, RoutedEventArgs e) =>
         await RefreshBenchmarkHistoryAsync();
 
@@ -1136,6 +1239,20 @@ public partial class MainWindow : Window
     }
 
     // ---------------------------------------------------------------- sessão de jogo
+
+    private void SessionPreset_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        // Durante o InitializeComponent o handler dispara antes dos campos existirem.
+        if (SessionTweaksList is null || SessionPresetDescription is null) return;
+        var items = SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>;
+        if (items is null) return;
+        var preset = (SessionPreset)Math.Max(0, SessionPresetPicker.SelectedIndex);
+        foreach (var item in items)
+            item.IsSelected = SessionPresets.Includes(preset, item.Tweak.Id);
+        SessionPresetDescription.Text = SessionPresets.Description(preset) +
+            " Desmarcar manualmente continua mandando.";
+        SessionTweaksList.Items.Refresh();
+    }
 
     private async void StartSession_Click(object sender, RoutedEventArgs e)
     {
@@ -1235,6 +1352,38 @@ public partial class MainWindow : Window
             GameExecutable.Text = dialog.FileName;
             BenchmarkProcess.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
         }
+    }
+
+    private async void DiscoverGames_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        SetBusy(true, "Procurando jogos instalados (Steam, Epic, GOG)...");
+        try
+        {
+            var games = await Task.Run(() => GameDiscoveryService.Discover());
+            _discoveredGames.Clear();
+            _discoveredGames.AddRange(games);
+            GameDiscoveryList.ItemsSource = games.Select(game => game.DisplayLine).ToArray();
+            GameProfileDetails.Text = games.Count == 0
+                ? "Nenhum jogo detectado em Steam/Epic/GOG. Use \"Escolher .exe\" para informar o caminho manualmente."
+                : $"{games.Count} jogo(s) detectado(s). Escolha um na lista para preencher executável e processo do benchmark.";
+        }
+        catch (Exception ex)
+        {
+            GameProfileDetails.Text = "Falha ao detectar jogos: " + ex.Message;
+        }
+        finally { SetBusy(false); }
+    }
+
+    private void GameDiscovery_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (GameExecutable is null || BenchmarkProcess is null || GameProfileDetails is null) return;
+        var index = GameDiscoveryList.SelectedIndex;
+        if (index < 0 || index >= _discoveredGames.Count) return;
+        var game = _discoveredGames[index];
+        GameExecutable.Text = game.ExecutablePath;
+        BenchmarkProcess.Text = Path.GetFileNameWithoutExtension(game.ExecutablePath);
+        GameProfileDetails.Text = $"Selecionado: {game.Name} ({game.Source}).\n{game.ExecutablePath}";
     }
 
     private async void ApplyGameProfile_Click(object sender, RoutedEventArgs e)
@@ -1436,6 +1585,34 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             HistoryCheckDetails.Text = "Falha ao verificar: " + ex.Message;
+        }
+        finally { SetBusy(false); }
+    }
+
+    private async void ExportReport_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isBusy) return;
+        var dialog = new Microsoft.Win32.SaveFileDialog
+        {
+            Title = "Exportar relatório do Lunyx",
+            Filter = "HTML (*.html)|*.html",
+            FileName = $"lunyx-relatorio-{DateTime.Now:yyyyMMdd-HHmmss}.html",
+            InitialDirectory = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads")
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        SetBusy(true, "Gerando relatório...");
+        try
+        {
+            var path = await ReportService.ExportAsync(dialog.FileName, _snapshot);
+            MessageBox.Show(this, "Relatório exportado para:\n" + path, "Lunyx",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Falha ao gerar relatório: " + ex.Message, "Lunyx",
+                MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { SetBusy(false); }
     }

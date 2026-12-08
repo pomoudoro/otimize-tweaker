@@ -41,14 +41,14 @@ public static class NetworkTweaks
                 "TcpAckFrequency = 1 na interface ativa. Reduz o atraso de ACK; afeta toda a rede enquanto a sessão durar.",
                 ChangeKind.RegistryValue, ChangeScope.TemporarySession, ChangeReversibility.Reversible,
                 new RegistryTweakPayload("HKLM", $@"{InterfacesKey}\{id}", "TcpAckFrequency",
-                    RegistryValueKind.DWord, 1)));
+                    RegistryValueKind.DWord, 1), TweakEvidence.Situational));
 
             tweaks.Add(new TweakDefinition("session.net.nodelay." + id,
                 $"Nagle: sem atraso · {label}", "Rede",
                 "TCPNoDelay = 1 na interface ativa. Envia pacotes pequenos imediatamente.",
                 ChangeKind.RegistryValue, ChangeScope.TemporarySession, ChangeReversibility.Reversible,
                 new RegistryTweakPayload("HKLM", $@"{InterfacesKey}\{id}", "TCPNoDelay",
-                    RegistryValueKind.DWord, 1)));
+                    RegistryValueKind.DWord, 1), TweakEvidence.Situational));
         }
         return tweaks;
     }

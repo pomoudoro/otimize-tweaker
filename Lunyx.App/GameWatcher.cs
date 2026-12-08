@@ -15,8 +15,13 @@ public sealed class SystemGameProcessProvider : IGameProcessProvider
     public IReadOnlyList<GameProcess> Find(string executablePath)
     {
         var fullPath = Path.GetFullPath(executablePath);
+        var processName = Path.GetFileNameWithoutExtension(fullPath);
+        if (string.IsNullOrWhiteSpace(processName)) return Array.Empty<GameProcess>();
+
+        // Filtra pelo nome antes de abrir módulos: MainModule é caro e falha em
+        // processo protegido. GetProcessesByName toca só nos candidatos do jogo.
         var results = new List<GameProcess>();
-        foreach (var process in Process.GetProcesses())
+        foreach (var process in Process.GetProcessesByName(processName))
         {
             try
             {

@@ -16,11 +16,11 @@ public static class PrivacyCatalog
         var items = new List<PrivacyTweak>();
 
         void Service(string id, string name, string description, string service,
-            bool recommended, string impact) =>
+            bool recommended, string impact, TweakEvidence evidence = TweakEvidence.LowImpact) =>
             items.Add(new PrivacyTweak("Serviços", new TweakDefinition(id, name, Category,
                 description, ChangeKind.ServiceStartup, ChangeScope.Permanent,
                 ChangeReversibility.Reversible,
-                new ServiceTweakPayload(service, ServiceStartMode.Disabled)), recommended, true, impact));
+                new ServiceTweakPayload(service, ServiceStartMode.Disabled), evidence), recommended, true, impact));
 
         void ScheduledTask(string id, string name, string taskPath, bool recommended, string impact) =>
             items.Add(new PrivacyTweak("Tarefas", new TweakDefinition(id, name, Category,
@@ -38,13 +38,13 @@ public static class PrivacyCatalog
 
         Service("privacy.diagtrack", "Desativar DiagTrack",
             "Interrompe o serviço de telemetria Connected User Experiences.",
-            "DiagTrack", true, "Reduz envio de dados de uso; o Windows continua funcionando.");
+            "DiagTrack", true, "Reduz envio de dados de uso; o Windows continua funcionando.", TweakEvidence.Situational);
         Service("privacy.dmwappush", "Desativar WAP Push",
             "Interrompe o dmwappushservice, usado por telemetria e mensagens.",
             "dmwappushservice", true, "Menos um serviço em segundo plano.");
         Service("privacy.sysmain", "Desativar SysMain",
             "Desliga o Superfetch.", "SysMain", false,
-            "Costuma ajudar em SSD; pode piorar o carregamento em HDD.");
+            "Costuma ajudar em SSD; pode piorar o carregamento em HDD.", TweakEvidence.Situational);
         Service("privacy.wsearch", "Desativar WSearch",
             "Desliga a indexação de arquivos.", "WSearch", false,
             "Perde a busca de arquivos no menu Iniciar.");

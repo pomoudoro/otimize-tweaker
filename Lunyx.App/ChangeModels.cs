@@ -111,6 +111,31 @@ public sealed record ProcessPriorityState(int ProcessId, string ProcessName, str
     public string Canonical => $"priority={Priority};io={IoPriority}";
 }
 
+/// <summary>Quanto de evidência existe de que o tweak muda desempenho na prática.</summary>
+public enum TweakEvidence
+{
+    /// <summary>Overhead real removido (captura de tela, serviço em segundo plano).</summary>
+    Proven,
+    /// <summary>Ajuda em alguns cenários (CPU-bound, rede, clocks) e é neutro em outros.</summary>
+    Situational,
+    /// <summary>Efeito pequeno ou indireto na maioria dos PCs.</summary>
+    LowImpact,
+    /// <summary>Placebo provável no Windows 10/11 atual; mantido por compatibilidade.</summary>
+    PlaceboLikely
+}
+
+public static class TweakEvidenceInfo
+{
+    public static string Label(TweakEvidence evidence) => evidence switch
+    {
+        TweakEvidence.Proven => "COMPROVADO",
+        TweakEvidence.Situational => "SITUACIONAL",
+        TweakEvidence.LowImpact => "BAIXO IMPACTO",
+        TweakEvidence.PlaceboLikely => "EVIDÊNCIA FRACA",
+        _ => "SITUACIONAL"
+    };
+}
+
 public sealed record TweakDefinition(
     string Id,
     string Name,
@@ -119,7 +144,8 @@ public sealed record TweakDefinition(
     ChangeKind Kind,
     ChangeScope Scope,
     ChangeReversibility Reversibility,
-    object Payload);
+    object Payload,
+    TweakEvidence Evidence = TweakEvidence.Situational);
 
 public sealed record TweakPreview(string TweakId, string Name, string Target, string Current, string Desired)
 {
