@@ -32,6 +32,7 @@ public static class GameDiscoveryService
         DiscoverSteam()
             .Concat(DiscoverEpic())
             .Concat(DiscoverGog())
+            .Concat(DiscoverRiot())
             .GroupBy(candidate => candidate.ExecutablePath, StringComparer.OrdinalIgnoreCase)
             .Select(group => group.First())
             .OrderBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
@@ -194,6 +195,83 @@ public static class GameDiscoveryService
             }
         }
         return games;
+    }
+
+    public static IReadOnlyList<GameCandidate> DiscoverRiot(IEnumerable<string>? shippingCandidates = null)
+    {
+        var candidates = new List<string>();
+        if (shippingCandidates is not null)
+        {
+            candidates.AddRange(shippingCandidates);
+        }
+        else
+        {
+            candidates.Add(@"C:\Riot Games\VALORANT\live\ShooterGame\Binaries\Win64\VALORANT-Win64-Shipping.exe");
+            var installsPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Riot Games", "Riot Client", "Config", "RiotClientInstalls.json");
+            if (File.Exists(installsPath))
+            {
+                try { candidates.AddRange(ParseRiotClientInstalls(File.ReadAllText(installsPath))); }
+                catch (Exception ex)
+                {
+                    AppLog.Warn($"Falha ao ler RiotClientInstalls.json: {ex.Message}");
+                }
+            }
+        }
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var games = new List<GameCandidate>();
+        foreach (var path in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(path) || !File.Exists(path)) continue;
+            if (seen.Add(path)) games.Add(new GameCandidate("Valorant", path, "Riot"));
+        }
+        return games;
+    }
+
+    public static IReadOnlyList<string> ParseRiotClientInstalls(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return Array.Empty<string>();
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            var results = new List<string>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            CollectRiotShippingPaths(document.RootElement, results, seen);
+            return results;
+        }
+        catch (JsonException ex)
+        {
+            AppLog.Warn($"RiotClientInstalls.json inválido: {ex.Message}");
+            return Array.Empty<string>();
+        }
+    }
+
+    private static void CollectRiotShippingPaths(JsonElement element, List<string> results, HashSet<string> seen)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                foreach (var property in element.EnumerateObject())
+                    CollectRiotShippingPaths(property.Value, results, seen);
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                    CollectRiotShippingPaths(item, results, seen);
+                break;
+            case JsonValueKind.String:
+                var value = element.GetString();
+                if (string.IsNullOrWhiteSpace(value)
+                    || !value.EndsWith("VALORANT.exe", StringComparison.OrdinalIgnoreCase))
+                    return;
+                var normalized = value.Replace('/', '\\');
+                var directory = Path.GetDirectoryName(normalized);
+                if (string.IsNullOrWhiteSpace(directory)) return;
+                var shipping = Path.Combine(directory, "ShooterGame", "Binaries", "Win64", "VALORANT-Win64-Shipping.exe");
+                if (seen.Add(shipping)) results.Add(shipping);
+                break;
+        }
     }
 
     /// <summary>Procura um .exe plausível até 3 níveis; prefere nome próximo ao jogo e exclui instaladores.</summary>

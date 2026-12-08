@@ -46,6 +46,7 @@ Aplicativo desktop para Windows, com foco em diagnóstico, otimização segura e
 - [x] Relatório HTML local único (snapshot, histórico e benchmarks A/B) para suporte e comparação
 - [x] Verificação manual de atualizações via GitHub Releases (só sob clique; nenhum dado do PC é enviado)
 - [x] CI no GitHub Actions (build + testes em runner Windows a cada push/pull request)
+- [x] UX para leigo: tema escuro consistente (botões e caixas de seleção legíveis inclusive desabilitados), sidebar sem cortes, onboarding por objetivo com card de primeiros passos, página de jogo com passos numerados e atalhos, veredito em linguagem simples na análise e detecção de Valorant (Riot)
 
 ## Modelo de alterações
 
@@ -117,7 +118,9 @@ Com um executável escolhido, o monitor (consulta a cada 5 s) detecta a abertura
 
 Só funciona com o aplicativo aberto; se ele fechar, a recuperação normal da sessão assume.
 
-O botão "Detectar jogos instalados" procura executáveis em Steam (`libraryfolders.vdf` + manifestos), Epic (manifestos `.item`) e GOG (registro), somente leitura, e preenche o caminho do perfil e do benchmark.
+O botão "Detectar jogos instalados" procura executáveis em Steam (`libraryfolders.vdf` + manifestos), Epic (manifestos `.item`), GOG (registro) e Riot/Valorant (caminho padrão e `RiotClientInstalls.json`), somente leitura, e preenche o caminho do perfil e do benchmark.
+
+**Jornada Valorant (manual, sem automação):** em "Preparar para jogar", escolha o preset (Competitivo vem marcado), clique **Iniciar modo jogo**, confirme a prévia, abra o Valorant normalmente e, ao sair, volte ao Lunyx e clique **Encerrar e restaurar**. Com o modo automático ligado, os passos 2–3 acontecem sozinhos quando o jogo abre/fecha. O Lunyx não lê memória nem injeta nada no jogo — apenas ajusta configurações do Windows e a prioridade do processo.
 
 ## Gráficos, efeitos, inicialização e benchmark
 
@@ -130,7 +133,7 @@ O botão "Detectar jogos instalados" procura executáveis em Steam (`libraryfold
 
 ## Primeira execução e acessibilidade
 
-- Na primeira abertura, o Lunyx se apresenta e oferece um diagnóstico somente leitura; a escolha fica salva em `%LOCALAPPDATA%\Lunyx\Data\settings.json`.
+- Na primeira abertura, o Lunyx pergunta o objetivo em três botões grandes — **Quero jogar melhor** (vai para a página de jogo e oferece reabrir como administrador, com explicação), **Quero liberar espaço** (abre o wizard) ou **Só analisar meu PC** (diagnóstico somente leitura). Um card "Primeiros passos" fica na Visão geral até essa escolha ser feita.
 - O glossário da barra lateral explica backup, restauração, conflito, quarentena, HAGS, MMCSS, Nagle, FSE, timer, drift e outros termos.
 - O histórico tem filtro por Todos, Temporárias, Permanentes, Restauráveis, Conflitos e Restauradas.
 - A interface é PerMonitorV2 (DPI), com layout arredondado, campos nomeados para automação e botões padrão/cancelar no wizard.
@@ -171,8 +174,16 @@ O modo resgate restaura os ajustes temporários pendentes sem abrir a janela pri
 ## Requisitos
 
 - Windows 10/11 x64 (validado em Windows 10 Pro 22H2, build 19045)
-- .NET 10 Desktop Runtime
-- Para compilar: .NET 10 SDK
+- Baixando o `Lunyx.App.exe` da seção Releases: nenhum runtime separado é necessário (exe único autossuficiente)
+- Para compilar a partir do código: .NET 10 SDK
+
+## Baixar e abrir (sem instalar nada)
+
+1. Baixe `Lunyx.App.exe` na página de Releases deste repositório.
+2. Dê dois cliques no arquivo. Se o Windows mostrar um aviso de proteção (o exe não é assinado), clique em **Mais informações → Executar assim mesmo**.
+3. Na primeira tela, escolha seu objetivo: **Quero jogar melhor**, **Quero liberar espaço** ou **Só analisar meu PC**.
+
+Nada é instalado no sistema: o Lunyx guarda histórico, backups e logs apenas em `%LOCALAPPDATA%\Lunyx`.
 
 ## Executar
 

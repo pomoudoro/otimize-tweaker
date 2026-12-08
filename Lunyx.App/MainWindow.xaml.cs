@@ -16,9 +16,8 @@ public sealed class HistoryItem
     {
         EntryId = entry.Id;
         Headline = $"{entry.Action}  ·  {entry.StateLabel}";
-        Meta = $"{entry.CreatedAt.LocalDateTime:dd/MM/yyyy HH:mm}  |  {entry.ScopeLabel}  |  {entry.ReversibilityLabel}" +
-               (string.IsNullOrWhiteSpace(entry.Target) ? "" : $"  |  {entry.Target}");
-        Details = entry.Details;
+        Meta = $"{entry.CreatedAt.LocalDateTime:dd/MM/yyyy HH:mm}  |  {entry.ScopeLabel}  |  {entry.ReversibilityLabel}";
+        Details = (string.IsNullOrWhiteSpace(entry.Target) ? "" : $"Destino: {entry.Target}\n") + entry.Details;
         Error = string.IsNullOrWhiteSpace(entry.Error) ? "" : "Aviso: " + entry.Error;
         CanRestore = entry.CanRestore;
     }
@@ -165,6 +164,8 @@ public sealed class StartupItem
     public bool IsSelected { get; set; }
 }
 
+public enum FirstRunGoal { Play, FreeSpace, Analyze }
+
 public partial class MainWindow : Window
 {
     private SystemSnapshot? _snapshot;
@@ -213,22 +214,129 @@ public partial class MainWindow : Window
     private async Task RunFirstRunAsync()
     {
         var settings = await SettingsService.LoadAsync();
-        if (settings.FirstRunCompleted) return;
+        if (settings.FirstRunCompleted)
+        {
+            if (FirstStepsCard is not null) FirstStepsCard.Visibility = Visibility.Collapsed;
+            return;
+        }
 
-        var answer = MessageBox.Show(this,
-            "Bem-vindo ao Lunyx.\n\nNada é aplicado sem a sua confirmação. Quer fazer um diagnóstico somente leitura agora?",
-            "Lunyx - primeira execução", MessageBoxButton.YesNo, MessageBoxImage.Information);
+        if (FirstStepsCard is not null) FirstStepsCard.Visibility = Visibility.Visible;
+        var goal = ShowFirstRunGoalDialog();
         await SettingsService.SaveAsync(settings with
         {
             FirstRunCompleted = true,
             FirstRunAt = DateTimeOffset.Now
         });
+        if (FirstStepsCard is not null) FirstStepsCard.Visibility = Visibility.Collapsed;
 
-        if (answer == MessageBoxResult.Yes)
+        switch (goal)
         {
-            NavAnalyze_Click(this, new RoutedEventArgs());
-            Analyze_Click(this, new RoutedEventArgs());
+            case FirstRunGoal.Play:
+                NavGaming_Click(this, new RoutedEventArgs());
+                if (!ElevationService.IsElevated)
+                {
+                    var answer = MessageBox.Show(this,
+                        "Para aplicar o plano de energia e os ajustes de MMCSS é necessário administrador. " +
+                        "Reabrir o Lunyx como administrador agora?",
+                        "Lunyx", MessageBoxButton.YesNo, MessageBoxImage.Question);
+                    if (answer == MessageBoxResult.Yes) Elevate_Click(this, new RoutedEventArgs());
+                }
+                break;
+            case FirstRunGoal.FreeSpace:
+                OpenWizard_Click(this, new RoutedEventArgs());
+                break;
+            default:
+                NavAnalyze_Click(this, new RoutedEventArgs());
+                Analyze_Click(this, new RoutedEventArgs());
+                break;
         }
+    }
+
+    private FirstRunGoal ShowFirstRunGoalDialog()
+    {
+        var goal = FirstRunGoal.Analyze;
+        var window = new Window
+        {
+            Title = "Bem-vindo ao Lunyx",
+            Owner = this,
+            Width = 520,
+            SizeToContent = SizeToContent.Height,
+            Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0F, 0x16)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF5)),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false
+        };
+        var panel = new StackPanel { Margin = new Thickness(24) };
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Bem-vindo ao Lunyx",
+            FontSize = 22,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Color.FromRgb(0xF2, 0xF6, 0xFC))
+        });
+        panel.Children.Add(new TextBlock
+        {
+            Text = "Nada é aplicado sem a sua confirmação. Escolha o que você quer fazer primeiro:",
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 10, 0, 0),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xA4, 0xB3, 0xC5))
+        });
+
+        Button MakeButton(string content, FirstRunGoal value, bool primary, double topMargin)
+        {
+            var button = new Button
+            {
+                Content = content,
+                Tag = value,
+                Margin = new Thickness(0, topMargin, 0, 0),
+                HorizontalAlignment = HorizontalAlignment.Stretch
+            };
+            ApplyButtonStyle(button, primary ? "ActionButton" : "SecondaryButton");
+            button.Click += (_, _) =>
+            {
+                goal = value;
+                window.DialogResult = true;
+            };
+            return button;
+        }
+
+        panel.Children.Add(MakeButton("Quero jogar melhor", FirstRunGoal.Play, true, 18));
+        panel.Children.Add(MakeButton("Quero liberar espaço", FirstRunGoal.FreeSpace, false, 10));
+        panel.Children.Add(MakeButton("Só analisar meu PC", FirstRunGoal.Analyze, false, 10));
+        window.Content = panel;
+        window.ShowDialog();
+        return goal;
+    }
+
+    private static void ApplyButtonStyle(Button button, string key)
+    {
+        if (Application.Current?.TryFindResource(key) is Style style) button.Style = style;
+    }
+
+    // ---------------------------------------------------------------- primeiros passos / atalhos da página de jogo
+
+    private void FirstStepPlay_Click(object sender, RoutedEventArgs e) => NavGaming_Click(sender, e);
+
+    private void FirstStepFreeSpace_Click(object sender, RoutedEventArgs e) => OpenWizard_Click(sender, e);
+
+    private void FirstStepAnalyze_Click(object sender, RoutedEventArgs e)
+    {
+        NavAnalyze_Click(sender, e);
+        Analyze_Click(sender, e);
+    }
+
+    private void GamingJump_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string tag) return;
+        FrameworkElement? target = tag switch
+        {
+            "session" => GamingSessionPanel,
+            "game" => GameProfilePanel,
+            "bench" => BenchmarkPanel,
+            _ => null
+        };
+        target?.BringIntoView();
     }
 
     // ---------------------------------------------------------------- navegação
@@ -278,8 +386,8 @@ public partial class MainWindow : Window
             "Pré-visualize a limpeza antes de confirmar qualquer exclusão.");
 
     private void NavGaming_Click(object sender, RoutedEventArgs e) =>
-        ShowPage("gaming", "SESSÃO DE JOGO", "Jogue com mais visibilidade.",
-            "Ajustes temporários com backup e restauração.");
+        ShowPage("gaming", "MODO JOGO", "Jogue com o PC no modo certo.",
+            "Ajustes temporários de jogo — tudo volta ao normal ao encerrar.");
 
     private void NavHistory_Click(object sender, RoutedEventArgs e) =>
         ShowPage("history", "TRANSPARÊNCIA", "Resultados e restauração.",
@@ -360,7 +468,8 @@ public partial class MainWindow : Window
             NextAction.Text = _snapshot.IsWindows10EndOfSupport
                 ? "Seu Windows 10 está fora do suporte padrão desde 14/10/2025. Mantenha as atualizações de segurança disponíveis e avalie as opções oficiais de suporte ou migração."
                 : "Revise o espaço livre e os programas de inicialização. Só recomendamos ajustes quando houver evidência de benefício.";
-            AnalysisDetails.Text = _snapshot.Summary + "\n\nGPU: " + _snapshot.GpuName +
+            AnalysisDetails.Text = string.Join("\n", AnalysisInsights.Build(_snapshot)) +
+                "\n\nDetalhes técnicos\n" + _snapshot.Summary + "\n\nGPU: " + _snapshot.GpuName +
                 $"\nUso momentâneo de CPU: {_snapshot.CpuLoadPercent:F1}%" +
                 $"\nProcessadores lógicos: {_snapshot.LogicalProcessors}" +
                 $"\nProcessos ativos: {_snapshot.RunningProcessCount}" +
@@ -1271,13 +1380,34 @@ public partial class MainWindow : Window
         IReadOnlyList<TweakPreview> previews;
         try { previews = await PreviewSessionAsync(selectedTweaks); }
         catch (Exception ex) { previews = new[] { new TweakPreview("", "Prévia", "", "erro", ex.Message) }; }
-        var previewText = string.Join("\n", previews.Select(preview => "• " + preview.DisplayLine));
+        var categoryById = new Dictionary<string, string>();
+        foreach (var tweak in selectedTweaks)
+            if (!categoryById.ContainsKey(tweak.Id)) categoryById[tweak.Id] = tweak.Category;
+        var categoryOrder = new List<string>();
+        var linesByCategory = new Dictionary<string, List<string>>();
+        foreach (var preview in previews)
+        {
+            var category = categoryById.TryGetValue(preview.TweakId, out var found) ? found : "Outros";
+            if (!linesByCategory.TryGetValue(category, out var lines))
+            {
+                lines = new List<string>();
+                linesByCategory[category] = lines;
+                categoryOrder.Add(category);
+            }
+            lines.Add("• " + preview.DisplayLine);
+        }
+        var groupedLines = new List<string> { "Prévia dos ajustes (valor atual → desejado):" };
+        foreach (var category in categoryOrder)
+        {
+            groupedLines.Add("");
+            groupedLines.Add(category + ":");
+            groupedLines.AddRange(linesByCategory[category]);
+        }
+        groupedLines.Add("");
+        groupedLines.Add("Cada valor original será salvo em backup antes da alteração.");
+        var previewText = string.Join("\n", groupedLines);
 
-        var answer = MessageBox.Show(this,
-            "Prévia dos ajustes (valor atual → desejado):\n\n" + previewText +
-            "\n\nCada valor original será salvo em backup antes da alteração. Iniciar agora?",
-            "Iniciar Gaming Session", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
+        if (!ShowPreviewDialog("Iniciar modo jogo", previewText)) return;
 
         SetBusy(true, "Iniciando sessão e gravando backups...");
         try
@@ -1295,6 +1425,57 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { SetBusy(false); await RefreshSessionUiAsync(); }
+    }
+
+    private bool ShowPreviewDialog(string title, string text)
+    {
+        var window = new Window
+        {
+            Title = title,
+            Owner = this,
+            Width = 600,
+            Height = 420,
+            Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0F, 0x16)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF5)),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false
+        };
+        var panel = new DockPanel { Margin = new Thickness(18) };
+        var textBox = new TextBox
+        {
+            Text = text,
+            IsReadOnly = true,
+            TextWrapping = TextWrapping.Wrap,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Background = new SolidColorBrush(Color.FromRgb(0x0F, 0x17, 0x22)),
+            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF5)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x22, 0x30, 0x44)),
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(12),
+            FontSize = 13,
+            CaretBrush = new SolidColorBrush(Color.FromRgb(0x72, 0xE0, 0xC1))
+        };
+        panel.Children.Add(textBox);
+
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 14, 0, 0)
+        };
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        var cancelButton = new Button { Content = "Cancelar" };
+        ApplyButtonStyle(cancelButton, "SecondaryButton");
+        cancelButton.Click += (_, _) => window.DialogResult = false;
+        var startButton = new Button { Content = "Iniciar modo jogo", Margin = new Thickness(10, 0, 0, 0) };
+        ApplyButtonStyle(startButton, "ActionButton");
+        startButton.Click += (_, _) => window.DialogResult = true;
+        buttons.Children.Add(cancelButton);
+        buttons.Children.Add(startButton);
+        panel.Children.Add(buttons);
+        window.Content = panel;
+        return window.ShowDialog() == true;
     }
 
     private static async Task<IReadOnlyList<TweakPreview>> PreviewSessionAsync(
@@ -1780,7 +1961,7 @@ public partial class MainWindow : Window
             ("home", "CENTRAL DE CONTROLE", "Seu PC, sob controle.", "Entenda o estado do sistema antes de decidir o que otimizar."),
             ("analyze", "DIAGNÓSTICO", "Análise concluída.", "Dados coletados localmente. Nenhuma configuração foi alterada."),
             ("optimize", "OTIMIZAÇÃO SEGURA", "Remova apenas o que é descartável.", "Pré-visualize a limpeza antes de confirmar qualquer exclusão."),
-            ("gaming", "SESSÃO DE JOGO", "Jogue com mais visibilidade.", "Ajustes temporários com backup e restauração."),
+            ("gaming", "MODO JOGO", "Jogue com o PC no modo certo.", "Ajustes temporários de jogo — tudo volta ao normal ao encerrar."),
             ("history", "TRANSPARÊNCIA", "Resultados e restauração.", "Histórico local, com separação entre ações permanentes e temporárias.")
         };
 
@@ -1852,7 +2033,7 @@ public partial class MainWindow : Window
         SnapshotDetails.Text =
             "Snapshot salvo com 13 itens:\nC:\\Users\\PCMAIN\\AppData\\Local\\Lunyx\\Data\\Snapshots\\snapshot-20261208-2110.json\n\n" +
             "• Build do Windows: 19045\n• Edição do Windows: Professional 22H2\n" +
-            "• Plano de energia: Alto desempenho (8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c)\n" +
+            "• Plano de energia: Alto desempenho\n" +
             "• Espaço livre em C:\\: 412,30 GB\n• Ativar Game Mode: (não existe)";
         SessionStatus.Text = "Sessão ativa desde 08/12 20:14. 9 ajuste(s) aplicado(s) e verificado(s).";
         SessionEntriesDetails.Text =

@@ -37,7 +37,11 @@ public partial class OptimizeWizardWindow : Window
 
             var lines = snapshot.Items
                 .Where(item => item.Key is "os.build" or "os.edition" or "power.scheme" or "disk.free" or "reboot.pending")
-                .Select(item => $"• {item.Label}: {item.Value}")
+                .Select(item =>
+                {
+                    var value = item.Key == "power.scheme" ? item.Value.Split('(')[0].Trim() : item.Value;
+                    return $"• {item.Label}: {value}";
+                })
                 .ToList();
             lines.Add($"• Arquivos temporários elegíveis: {_scan.FileCount} ({_scan.SizeLabel})");
             lines.Add($"• Sessão de jogo pendente: {(_sessionPending ? "sim" : "não")}");
@@ -258,7 +262,7 @@ public partial class OptimizeWizardWindow : Window
 
         DiagnosticDetails.Text =
             "• Build do Windows: 19045\n• Edição do Windows: Professional 22H2\n" +
-            "• Plano de energia: Alto desempenho (8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c)\n" +
+            "• Plano de energia: Alto desempenho\n" +
             "• Espaço livre em C:\\: 412,30 GB\n• Reinício pendente: não\n" +
             "• Arquivos temporários elegíveis: 1.842 (3,7 GB)\n• Sessão de jogo pendente: não";
         DiagnosticNote.Text = "Nenhuma alteração foi feita. O próximo passo apenas monta as escolhas.";
@@ -266,7 +270,7 @@ public partial class OptimizeWizardWindow : Window
             "LIMPEZA (permanente, não pode ser desfeita): 1.842 arquivo(s), 3,7 GB\n" +
             "• Temp do usuário\n• Temp do Windows\n• Cache do Windows Update\n\n" +
             "SESSÃO DE JOGO (temporária, restaurável): 9 ajuste(s)\n" +
-            "• Plano de energia Ultimate Performance: Alto desempenho (8c5e7fda...) → Ultimate Performance (e9a42b02...)\n" +
+            "• Plano de energia Ultimate Performance: Alto desempenho → Ultimate Performance\n" +
             "• Ativar Game Mode: já está no valor desejado (DWord=1)\n\n" +
             "Confirmar executa as ações acima. A limpeza é permanente; a sessão pode ser encerrada depois.";
         ResultDetails.Text =

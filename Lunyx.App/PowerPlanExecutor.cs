@@ -17,9 +17,8 @@ public sealed class PowerPlanExecutor : IChangeExecutor
     {
         var active = await ReadActiveAsync(cancellationToken);
         var preferred = Guid.Parse(((PowerPlanTweakPayload)tweak.Payload).PreferredSchemeId);
-        var current = $"{active.Name} ({active.Id})";
         return new TweakPreview(tweak.Id, tweak.Name, "Plano de energia ativo",
-            current, active.Id == preferred ? current : $"Ultimate Performance ({preferred})");
+            active.Name, active.Id == preferred ? active.Name : "Ultimate Performance");
     }
 
     public static async Task<(Guid Id, string Name)> ReadActiveAsync(CancellationToken cancellationToken = default)
