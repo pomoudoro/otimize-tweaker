@@ -1,210 +1,293 @@
 # LUNYX — PC Performance Optimizer
 
-Aplicativo desktop para Windows, com foco em diagnóstico, otimização segura e sessões de jogo mensuráveis. Validado em Windows 10 Pro 22H2 (build 19045).
+![Release](https://img.shields.io/github/v/release/pomoudoro/otimize-tweaker?style=flat-square&color=72E0C1)
+![CI](https://img.shields.io/github/actions/workflow/status/pomoudoro/otimize-tweaker/build-test.yml?style=flat-square&label=build%20%2B%20testes)
+![Windows](https://img.shields.io/badge/Windows-10%2022H2%20%2F%2011-0078D6?style=flat-square)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square)
+![Downloads](https://img.shields.io/github/downloads/pomoudoro/otimize-tweaker/total?style=flat-square&color=72E0C1)
 
-## Estado atual
+> **O tweaker que prova o que fez — e desfaz o que não prestou.**
+>
+> Diagnóstico, limpeza, modo jogo temporário e benchmark A/B para Windows 10 22H2, com backup
+> verificado de **cada** alteração antes de aplicar. Nada é aplicado sem confirmação sua.
 
-- [x] Interface desktop WPF com navegação simples
-- [x] Diagnóstico local de Windows, CPU, GPU, RAM, disco, plano de energia, inicialização e processos
+| 🛡️ Seguro e reversível | 📊 Mensurável | 🔒 Local e privado |
+|---|---|---|
+| Backup com SHA-256 antes de escrever qualquer valor | Benchmark A/B: mede sem sessão, com sessão e mostra o delta | Nenhum dado sai do PC; só a checagem manual de updates usa a rede |
+| Restauração individual com detecção de conflito | FPS médio, 1% low, 0,1% low e frametime (PresentMon) | Histórico, backups e logs ficam só em `%LOCALAPPDATA%\Lunyx` |
+| Modo resgate por linha de comando se a interface travar | Relatório HTML único para comparar antes/depois | Sem conta, sem instalação, sem serviços residentes |
+
+---
+
+## 📑 Índice
+
+- [🚀 Baixar e abrir em 2 minutos](#-baixar-e-abrir-em-2-minutos)
+- [🎮 Para quem joga](#-para-quem-joga)
+- [✅ O que o Lunyx faz](#-o-que-o-lunyx-faz)
+- [🛡️ Segurança e reversibilidade](#️-segurança-e-reversibilidade)
+- [📊 Benchmark A/B](#-benchmark-ab)
+- [🧹 Limpeza e espaço em disco](#-limpeza-e-espaço-em-disco)
+- [🗂️ Onde o Lunyx guarda as coisas](#️-onde-o-lunyx-guarda-as-coisas)
+- [❓ Perguntas frequentes](#-perguntas-frequentes)
+- [🛠️ Para desenvolvedores](#️-para-desenvolvedores)
+- [🚧 Estado e requisitos](#-estado-e-requisitos)
+
+---
+
+## 🚀 Baixar e abrir em 2 minutos
+
+Não precisa instalar nada nem ter o .NET separado: a release é um **exe único autossuficiente**.
+
+1. Baixe **`Lunyx.App.exe`** na [página de Releases](https://github.com/pomoudoro/otimize-tweaker/releases/latest).
+2. Dê **dois cliques** no arquivo.
+   > [!NOTE]
+   > O exe não é assinado digitalmente. Se o Windows mostrar um aviso azul, clique em
+   > **Mais informações → Executar assim mesmo**.
+3. Na primeira tela, escolha seu objetivo:
+   - 🎮 **Quero jogar melhor** → vai direto para o modo jogo
+   - 🧹 **Quero liberar espaço** → abre o assistente de otimização
+   - 🔍 **Só analisar meu PC** → diagnóstico somente leitura
+
+> [!TIP]
+> Nada fica instalado no sistema. Para “desinstalar”, apague o exe e a pasta
+> `%LOCALAPPDATA%\Lunyx` (histórico e backups). Suas configurações do Windows só mudam
+> se você confirmar — e as reversíveis voltam pelo histórico ou pelo modo resgate.
+
+---
+
+## 🎮 Para quem joga
+
+### Modo jogo em 3 passos
+
+```text
+1. Escolha o perfil        →  Competitivo · Equilibrado · Áudio/produção
+2. Clique em               →  "Iniciar modo jogo" e confirme a prévia
+3. Abra seu jogo           →  ao sair, "Encerrar e restaurar" e tudo volta ao normal
+```
+
+O modo jogo é **temporário**:
+
+- ✅ Aplica os ajustes marcados (energia, captura, rede, timer…) só durante a sessão
+- ✅ Salva o valor original de cada item **antes** de alterar
+- ✅ Restaura tudo ao encerrar — inclusive se o app fechar no meio (recuperação na próxima abertura)
+- ✅ Nunca sobrescreve uma mudança feita por outro programa: isso vira **Conflito**, para você decidir
+
+### Perfis por intenção
+
+| Perfil | Para quem | O que muda |
+|---|---|---|
+| 🎮 **Competitivo** | Máximo desempenho | Tudo marcado, incluindo Ultimate Performance e timer 0,5 ms |
+| 🌿 **Equilibrado** | Menos calor e ruído | Sem Ultimate Performance e sem timer |
+| 🎧 **Áudio/produção** | Quem produz/grava áudio | Protege DPC: sem reserva multimídia zerada, sem elevação da task Games e sem timer |
+
+### Ligar sozinho quando o jogo abrir
+
+Cadastre o executável uma vez (detecção automática acha jogos de **Steam, Epic, GOG e Riot/Valorant**) e ligue o modo automático: o Lunyx inicia a sessão e eleva a prioridade do jogo ao abrir — e restaura tudo ao fechar.
+
+> [!IMPORTANT]
+> O Lunyx **não lê memória nem injeta nada no jogo**. Ele só ajusta configurações do Windows
+> (registro, energia, serviços, rede) e a prioridade do processo. Mesmo assim, anti-cheats
+> variam: o modo automático é opcional e a sessão manual funciona em qualquer jogo.
+
+### Honestidade sobre FPS e input lag
+
+Tweaks de sistema não transformam GPU-bound em outra categoria de placa. O ganho real e
+esperado é em **consistência**: frametimes mais estáveis, 1%/0,1% lows maiores e menos
+travadinhas — além de poucos ms de latência em cenários CPU-bound. Por isso cada tweak tem
+um rótulo de evidência na tela:
+
+- ✅ **COMPROVADO** — overhead real removido (ex.: captura do Game DVR)
+- 🎯 **SITUACIONAL** — ajuda em alguns PCs/jogos (ex.: timer 0,5 ms, Ultimate Performance)
+- 🔸 **BAIXO IMPACTO** — efeito pequeno na maioria dos casos
+- ⚠️ **EVIDÊNCIA FRACA** — placebo provável no Windows atual, mantido por compatibilidade
+
+E o benchmark A/B abaixo mostra o número **da sua máquina**, não o de um vídeo qualquer.
+
+---
+
+## ✅ O que o Lunyx faz
+
+### 🔍 Diagnóstico (somente leitura — não altera nada)
+
+- [x] Windows/build, CPU, GPU, RAM, disco, plano de energia, inicialização e processos
+- [x] Veredito em linguagem simples (“pouco espaço”, “muitos programas ao ligar”…) + detalhes técnicos
 - [x] Aviso sobre o fim do suporte padrão do Windows 10
-- [x] Prévia de limpeza ampliada: Temp do usuário e do Windows, cache do Windows Update, Delivery Optimization, WER, crash dumps, minidumps, logs de CBS/DISM e logs de instalação (arquivos com mais de 24 horas), além de caches de navegador, GPU, fontes, miniaturas e Prefetch como itens avançados desmarcados
-- [x] Limpeza somente após confirmação explícita
-- [x] Monitor de processos em modo somente leitura
-- [x] Change Ledger local em JSON, com escopo, reversibilidade, estados e detalhes
-- [x] Registro da limpeza como ação permanente e irreversível
-- [x] Central de histórico separando ações permanentes e temporárias
-- [x] Backup real antes de alterar: valor de registro, serviço, tarefa agendada, plano de energia, timer e prioridade de processo, com manifesto e hash SHA-256
-- [x] Executor de restauração por tipo de alteração, com verificação antes/depois
-- [x] Restauração individual com detecção de conflito (nunca sobrescreve mudança alheia)
-- [x] Dry-run: prévia "valor atual → desejado" antes de iniciar a sessão
-- [x] Seleção granular com opções recomendadas pré-marcadas (sessão e limpeza)
-- [x] Wizard "Otimizar agora" em 4 etapas (diagnóstico, escolhas com preset, prévia, resultado)
-- [x] Perfil por jogo com seletor de executável
-- [x] Gaming Session com início/fim e reversão de ajustes temporários
-- [x] Recuperação de sessão após encerramento inesperado do aplicativo
-- [x] Duplicados por tamanho + SHA-256, com quarentena, restauração e purga
-- [x] Manutenção do sistema: Lixeira, hibernação, Reserved Storage, DISM (com /ResetBase opcional) e Windows.old, cada uma com confirmação própria
-- [x] Serviços, telemetria e tarefas agendadas com perfil "Gaming Clean" reversível, backup e restauração em lote
-- [x] MMCSS, throttling de rede, Nagle por interface ativa e timer resolution de 0,5 ms na sessão
-- [x] Detecção automática de jogo com sessão automática e prioridade de processo
-- [x] HAGS, efeitos visuais e gerenciador de inicialização com backup
-- [x] Benchmark de frametime via PresentMon (opcional, não incluso)
-- [x] Comparação A/B automática: mede sem sessão, aplica a Gaming Session, mede de novo e mostra o delta
-- [x] Verificação de divergência (drift) do histórico
-- [x] Perfil por jogo: GPU dedicada + fullscreen exclusivo por executável, permanente e restaurável
-- [x] Exportação dos backups em ZIP e retenção de backups antigos
-- [x] Modo resgate por linha de comando (`LUNYX-RESCUE.bat`)
-- [x] Instância única e lock de arquivo entre processos
-- [x] Primeira execução guiada com diagnóstico opcional
-- [x] Glossário embutido e filtros do histórico
-- [x] DPI PerMonitorV2, layout arredondado e nomes de acessibilidade
-- [x] Testes automatizados dos serviços
-- [x] Smoke de interface renderizando todas as páginas em PNG + texto
 - [x] Snapshot do sistema com comparação entre capturas
-- [x] Presets de sessão por intenção (Competitivo, Equilibrado, Áudio/produção) e rótulo de evidência por tweak (comprovado, situacional, baixo impacto, evidência fraca)
-- [x] Detecção somente leitura de jogos instalados (Steam, Epic e GOG) para preencher perfil/watcher
-- [x] Relatório HTML local único (snapshot, histórico e benchmarks A/B) para suporte e comparação
-- [x] Verificação manual de atualizações via GitHub Releases (só sob clique; nenhum dado do PC é enviado)
-- [x] CI no GitHub Actions (build + testes em runner Windows a cada push/pull request)
-- [x] UX para leigo: tema escuro consistente (botões e caixas de seleção legíveis inclusive desabilitados), sidebar sem cortes, onboarding por objetivo com card de primeiros passos, página de jogo com passos numerados e atalhos, veredito em linguagem simples na análise e detecção de Valorant (Riot)
 
-## Modelo de alterações
+### 🎮 Modo jogo e perfil por jogo
 
-- **Permanente:** permanece aplicada ao encerrar uma sessão de jogo.
-- **Temporária de sessão:** existe somente durante uma Gaming Session. Ao encerrar normalmente, o Lunyx restaura apenas os valores originais que ele próprio capturou e modificou.
-- **Reversível:** só pode ser desfeita quando existe backup do estado original e um executor específico para aquela categoria.
-- **Irreversível:** o aplicativo informa claramente que não pode restaurar o conteúdo removido. Não há promessa de recuperação de arquivos excluídos.
-- O histórico fica em `%LOCALAPPDATA%\Lunyx\Data\change-ledger.json`.
-- Os backups ficam em `%LOCALAPPDATA%\Lunyx\Backups\<id-da-entrada>\`, com `manifest.json` e hash de cada arquivo.
-- O journal da sessão ativa fica em `%LOCALAPPDATA%\Lunyx\Data\active-session.json`.
-- Os logs ficam em `%LOCALAPPDATA%\Lunyx\Logs\`.
-- O ledger é gravado por substituição atômica do JSON, com versão de schema e migração do formato antigo. Se o JSON estiver corrompido, uma cópia com sufixo `.corrupt-data-hora` é preservada.
+- [x] Ultimate Performance temporário (restaura o plano original ao encerrar)
+- [x] Game DVR/captura off, fullscreen exclusivo respeitado, Game Mode on
+- [x] MMCSS, Nagle off nas interfaces ativas e timer de 0,5 ms na sessão
+- [x] Presets Competitivo / Equilibrado / Áudio-produção e seleção item a item
+- [x] Perfil permanente por executável: GPU dedicada + fullscreen exclusivo restauráveis
+- [x] Modo automático: abre o jogo → inicia a sessão; fecha → restaura tudo
+- [x] Detecção de jogos instalados (Steam, Epic, GOG, Riot/Valorant)
 
-## Gaming Session
+### 🧹 Limpeza e espaço em disco
 
-Inicia uma sessão temporária que aplica, com backup individual e verificação:
+- [x] Temp, cache do Windows Update, Delivery Optimization, WER, dumps e logs — só arquivos com **mais de 24 h**
+- [x] Categorias avançadas desmarcadas por padrão: caches de navegador/shader, fontes, miniaturas, Prefetch
+- [x] A prévia é a lista exata que será apagada (nada criado depois do scan entra)
+- [x] Arquivos duplicados vão para **quarentena** (hash revalidado antes de mover; purga só explícita)
+- [x] Manutenção: Lixeira, hibernação, Reserved Storage, DISM (opção `/ResetBase`) e `Windows.old` — cada uma com confirmação própria
 
-- plano de energia Ultimate Performance (restaura o plano ativo original);
-- Game DVR e captura de apps desativados;
-- fullscreen exclusivo respeitado;
-- Game Mode ativo e Game Bar moderno desativado;
-- apps em segundo plano suspensos;
-- MMCSS: reserva multimídia reduzida, throttling de rede desligado e task Games em prioridade alta;
-- Nagle desativado nas interfaces ativas (TcpAckFrequency/TCPNoDelay);
-- resolução de timer de 0,5 ms enquanto a sessão durar.
+### 🕵️ Privacidade (perfil Gaming Clean, reversível)
 
-Ao encerrar, cada valor é restaurado em ordem inversa. Se o aplicativo fechar inesperadamente, a próxima abertura detecta os ajustes pendentes e oferece restauração. Conflitos são reportados e nunca sobrescritos sem confirmação.
+- [x] Serviços de telemetria (DiagTrack, WAP Push recomendados; SysMain/WSearch/WerSvc opcionais)
+- [x] Tarefas agendadas de coleta (Compatibility Appraiser, DmClient, WinSAT…)
+- [x] Políticas: telemetria mínima, feed de atividades, Bing na busca, apps sugeridos, Delivery Optimization
 
-Presets por intenção ficam na mesma página: **Competitivo** marca tudo; **Equilibrado** remove Ultimate Performance e timer (menos calor/consumo); **Áudio/produção** remove a reserva multimídia zerada, a elevação da task Games e o timer (protege áudio/DPC). Desmarcar manualmente continua mandando. Cada tweak tem rótulo de evidência — COMPROVADO, SITUACIONAL, BAIXO IMPACTO ou EVIDÊNCIA FRACA — para separar ganho real de placebo provável.
+### 🎛️ Sistema
 
-## Perfil por jogo
+- [x] HAGS on/off com backup (requer reinício)
+- [x] Efeitos visuais “melhor desempenho” em lote, restaurável
+- [x] Gerenciador de inicialização com backup (pasta Inicializar só é listada)
+- [x] Assistente “Otimizar agora” em 4 etapas com prévia antes de executar
+- [x] Glossário embutido em PT‑BR (backup, conflito, quarentena, HAGS, MMCSS, Nagle, timer, drift…), interface PerMonitorV2 com nomes de acessibilidade
 
-Na página de sessão, informe o caminho completo de um executável para aplicar:
+### 📊 Medição e transparência
 
-- preferência de GPU de alto desempenho (`UserGpuPreferences`);
-- fullscreen exclusivo e, opcionalmente, `HIGHDPIAWARE` (`AppCompatFlags\Layers`).
+- [x] Benchmark de 60 s via PresentMon (não incluso — você indica o caminho)
+- [x] **A/B automático** com delta percentual e restauração garantida ao final
+- [x] Histórico completo: permanentes × temporárias, filtros e verificação de divergência (drift)
+- [x] Relatório HTML único (snapshot + histórico + benchmarks) para suporte/comparação
+- [x] Exportação de backups em ZIP e retenção de backups antigos
 
-São alterações permanentes e reversíveis, com backup, que aparecem no histórico para restauração individual. `HIGHDPIAWARE` só passa a valer após relogin.
+---
 
-## Manutenção do sistema
+## 🛡️ Segurança e reversibilidade
 
-Na página de otimização, cada ação pede confirmação própria e exige administrador quando indicado:
+Toda alteração reversível segue o mesmo fluxo:
 
-- **Lixeira** — esvazia a lixeira; exclusão permanente.
-- **Hibernação** — alterna `powercfg /h on|off`; desligada, remove o hiberfil.sys e quebra o Fast Startup.
-- **Reserved Storage** — mostra o estado e permite liberar/reativar via DISM.
-- **Component Store (DISM)** — `StartComponentCleanup`, com `/ResetBase` opcional e irreversível para updates.
-- **Windows.old** — remove a pasta do Windows anterior; perde o rollback do upgrade.
+```text
+valor atual ──► backup + manifesto SHA-256 ──► aplica ──► verifica
+                                                        │
+              restaura só se o estado atual ────────────┘
+              for o que o Lunyx aplicou
+              (diferente = Conflito, nada é sobrescrito)
+```
 
-Hibernação e Reserved Storage são alternáveis pelo próprio painel; as demais são irreversíveis e ficam registradas no histórico como tal.
+- **Backup antes de escrever**, com executor de restauração próprio por tipo (registro, serviço,
+  tarefa, plano de energia, timer, prioridade de processo).
+- **Sem botão de “restaurar tudo”**: cada reversão usa o backup daquela entrada.
+- **Modo resgate** se a interface ficar inutilizável: `.\LUNYX-RESCUE.bat` restaura os ajustes
+  temporários pendentes sem abrir a janela principal.
+- A **limpeza de arquivos é permanente/irreversível** — e marcada como tal antes de acontecer.
+- Timer resolution é recurso global do sistema: ao restaurar, o Lunyx apenas libera o pedido dele,
+  sem mexer no pedido de outros programas.
 
-## Serviços e telemetria
+---
 
-O painel "Serviços e telemetria" aplica um perfil Gaming Clean reversível:
+## 📊 Benchmark A/B
 
-- **Serviços** — DiagTrack e dmwappushservice (recomendados), SysMain, WSearch e WerSvc (opcionais).
-- **Tarefas agendadas** — Compatibility Appraiser, ProgramDataUpdater, DmClient, QueueReporting e WinSAT.
-- **Políticas** — telemetria, feed de atividades, conteúdo de consumidor, Delivery Optimization, ID de publicidade, busca/Bing, sugestões da Store e do menu Iniciar.
+O botão **A/B com/sem sessão (30 s ×2)** mede o mesmo jogo na mesma cena, duas vezes:
 
-Cada item grava o estado original antes de alterar. A restauração é individual pelo histórico ou em lote pelo botão do painel. Itens que exigem administrador ficam desabilitados sem elevação.
+```text
+Sem sessão:  142,0 FPS · 1% low 110,0 · 0,1% low 88,0
+Com sessão:  148,5 FPS · 1% low 121,0 · 0,1% low 97,0
+Delta:       FPS +4,6% · 1% low +10,0% · 0,1% low +10,2%     ← exemplo ilustrativo
+```
 
-## Detecção automática
+- Exige sessão limpa (sem pendência) e o **PresentMon** da Microsoft instalado (não é baixado).
+- A sessão é encerrada/restaurada ao final **mesmo se a segunda medição falhar**.
+- Os resultados ficam salvos e entram no relatório HTML.
 
-Com um executável escolhido, o monitor (consulta a cada 5 s) detecta a abertura do jogo e:
+---
 
-- inicia a Gaming Session com os ajustes marcados;
-- eleva a prioridade de CPU do processo (a prioridade de I/O é tentada e pode exigir administrador);
-- ao fechar o jogo, restaura a prioridade e encerra a sessão.
+## 🗂️ Onde o Lunyx guarda as coisas
 
-Só funciona com o aplicativo aberto; se ele fechar, a recuperação normal da sessão assume.
+| Coisa | Caminho |
+|---|---|
+| Histórico (ledger) | `%LOCALAPPDATA%\Lunyx\Data\change-ledger.json` |
+| Backups por alteração | `%LOCALAPPDATA%\Lunyx\Backups\<id>\` (+ `manifest.json` com SHA-256) |
+| Journal da sessão ativa | `%LOCALAPPDATA%\Lunyx\Data\active-session.json` |
+| Quarentena de duplicados | `%LOCALAPPDATA%\Lunyx\Quarantine\` |
+| Benchmarks | `%LOCALAPPDATA%\Lunyx\Data\benchmarks.json` / `benchmark-comparisons.json` |
+| Configurações | `%LOCALAPPDATA%\Lunyx\Data\settings.json` |
+| Logs | `%LOCALAPPDATA%\Lunyx\Logs\` |
 
-O botão "Detectar jogos instalados" procura executáveis em Steam (`libraryfolders.vdf` + manifestos), Epic (manifestos `.item`), GOG (registro) e Riot/Valorant (caminho padrão e `RiotClientInstalls.json`), somente leitura, e preenche o caminho do perfil e do benchmark.
+> [!NOTE]
+> O ledger é gravado por substituição atômica com versão de schema. Se o arquivo corromper,
+> uma cópia `.corrupt-<data-hora>` é preservada para você recuperar manualmente.
 
-**Jornada Valorant (manual, sem automação):** em "Preparar para jogar", escolha o preset (Competitivo vem marcado), clique **Iniciar modo jogo**, confirme a prévia, abra o Valorant normalmente e, ao sair, volte ao Lunyx e clique **Encerrar e restaurar**. Com o modo automático ligado, os passos 2–3 acontecem sozinhos quando o jogo abre/fecha. O Lunyx não lê memória nem injeta nada no jogo — apenas ajusta configurações do Windows e a prioridade do processo.
+---
 
-## Gráficos, efeitos, inicialização e benchmark
+## ❓ Perguntas frequentes
 
-- **HAGS** — mostra o estado de `HwSchMode` e alterna entre ativado/desativado. Requer reinício e administrador; reversível no histórico.
-- **Efeitos visuais** — aplica "melhor desempenho" (animações e transparência) em lote, com restauração pelo histórico.
-- **Inicialização** — lista entradas Run de HKCU/HKLM, permite desativar as desmarcadas com backup e restaurar depois; arquivos da pasta Inicializar são apenas listados.
-- **Benchmark** — mede 60 s de frametime via PresentMon (FPS médio, 1% low, 0,1% low, P99 e desvio) e guarda as últimas medições. O PresentMon não é incluso nem baixado automaticamente; informe o caminho do executável.
-- **A/B** — "A/B com/sem sessão (30 s ×2)": mede sem sessão, aplica os ajustes marcados, mede de novo, encerra/restaura a sessão e mostra o delta percentual de FPS médio e lows. Exige sessão limpa (sem pendência) e o jogo na mesma cena nas duas medições.
-- **Relatório** — "Exportar relatório (HTML)" no histórico gera um arquivo único local com snapshot (se houver análise nesta sessão), comparações A/B, medições e o histórico de alterações.
+**Precisa de administrador?**
+Alguns ajustes sim (energia Ultimate, chaves HKLM, serviços). Sem elevação, esses itens
+ficam marcados como **ADMIN** e o botão “Reabrir como administrador” aparece onde importa.
 
-## Primeira execução e acessibilidade
+**Funciona no Windows 11?**
+O manifesto declara suporte a Windows 10/11, mas a validação de campo foi feita no
+**Windows 10 Pro 22H2 (build 19045)**. No Windows 11, use com a mesma cautela: tudo o que
+é reversível tem backup, e o modo jogo restaura ao encerrar.
 
-- Na primeira abertura, o Lunyx pergunta o objetivo em três botões grandes — **Quero jogar melhor** (vai para a página de jogo e oferece reabrir como administrador, com explicação), **Quero liberar espaço** (abre o wizard) ou **Só analisar meu PC** (diagnóstico somente leitura). Um card "Primeiros passos" fica na Visão geral até essa escolha ser feita.
-- O glossário da barra lateral explica backup, restauração, conflito, quarentena, HAGS, MMCSS, Nagle, FSE, timer, drift e outros termos.
-- O histórico tem filtro por Todos, Temporárias, Permanentes, Restauráveis, Conflitos e Restauradas.
-- A interface é PerMonitorV2 (DPI), com layout arredondado, campos nomeados para automação e botões padrão/cancelar no wizard.
+**Quanto de FPS vou ganhar?**
+Depende do gargalo. Em PC já limpo e limitado pela GPU, o FPS médio muda pouco — o ganho
+aparece em **1% low, frametime e stutter**. Se o A/B mostrar ~0% no seu jogo, o Lunyx
+mostra ~0% (e você desmarca os itens).
 
-## Backups e quarentena
+**Meu anti-cheat (Vanguard etc.) pode reclamar?**
+O Lunyx não lê memória, não injeta código e não toca em arquivos do jogo — só em
+configurações do Windows e na prioridade do processo. Ainda assim, cada anti-cheat tem
+regras próprias; o modo automático é opcional e desligável a qualquer momento.
 
-- Backups por alteração em `%LOCALAPPDATA%\Lunyx\Backups`, com manifesto e SHA-256.
-- Exportação em ZIP pelo histórico, incluindo o ledger e os backups.
-- Retenção manual: remove backups de entradas restauradas há mais de 30 dias e diretórios órfãos antigos.
-- Duplicados vão para `%LOCALAPPDATA%\Lunyx\Quarantine`, com manifesto, restauração e purga explícita.
+**Preciso do PresentMon?**
+Só para benchmark/A-B. Todo o resto (modo jogo, limpeza, privacidade) funciona sem ele.
 
-## Resgate
+**Como atualizo?**
+Baixe o exe novo da página de Releases e substitua o antigo. O botão
+**Verificar atualizações** (barra lateral) avisa quando sai versão nova — ele só consulta
+o GitHub quando você clica.
 
-Se um ajuste deixar a interface inutilizável:
+**Como desinstalo?**
+Não há instalador: apague `Lunyx.App.exe` e, se quiser, a pasta `%LOCALAPPDATA%\Lunyx`.
+Ajustes temporários pendentes podem ser restaurados antes pelo modo resgate.
 
-    .\LUNYX-RESCUE.bat
+---
 
-ou
+## 🛠️ Para desenvolvedores
 
-    .\Lunyx.App\bin\Release\net10.0-windows\Lunyx.App.exe --rescue
+```text
+Lunyx.App/     Aplicativo WPF (.NET 10, net10.0-windows)
+Lunyx.Tests/   Testes xUnit (ledger, backup/restore, sessão, descoberta, benchmarks…)
+.github/       CI (build+testes) e release do exe único por tag v*
+```
 
-O modo resgate restaura os ajustes temporários pendentes sem abrir a janela principal e informa o resultado.
+Fluxo por tipo de mudança:
 
-## Segurança
+```text
+IChangeExecutor (Preview/Apply/ReadCurrentState/RestoreFromBackup + backup verificado)
+        │
+ChangeLedger ──► ChangeEntry (escopo, reversibilidade, estados, Original/Applied)
+BackupService ──► pasta por entrada com manifest.json (SHA-256 de cada arquivo)
+```
 
-- A Gaming Session altera valores de registro em HKCU e HKLM, o plano de energia ativo, serviços, tarefas agendadas e configurações de rede das interfaces ativas. Cada item tem backup individual e restauração própria.
-- BCD não é alterado. Serviços, tarefas agendadas e rede fazem parte do perfil reversível "Serviços e telemetria" e da sessão de jogo, sempre com backup e restauração.
-- Toda alteração passa por backup verificado antes da escrita.
-- A restauração confere o estado atual: se outro programa ou o usuário mudou o valor, a entrada vira **Conflito** e nada é sobrescrito. O timer resolution é um recurso global e volátil: a restauração apenas libera a requisição feita pelo Lunyx, sem sobrescrever pedidos de outros processos.
-- A análise não modifica o sistema.
-- A limpeza cobre Temp do usuário e do Windows, cache do Windows Update, Delivery Optimization, WER, crash dumps, minidumps, logs de CBS/DISM e logs de instalação, sempre com mais de 24 horas, ignorando arquivos em uso, sem permissão e caminhos de reparse point. Caches de navegador, shader de GPU, fontes, miniaturas e Prefetch existem como categorias **avançadas**, desmarcadas por padrão e com aviso próprio; quando marcadas, são apagadas.
-- Não apaga Downloads, Documentos, a Lixeira nem arquivos recentes. Caches de navegador, Prefetch e shader só são removidos se a categoria avançada correspondente for marcada.
-- Duplicados encontrados são movidos para a quarentena em `%LOCALAPPDATA%\Lunyx\Quarantine`, nunca apagados direto. O hash é recalculado antes de mover; só a purga explícita da quarentena libera espaço.
-- Backups de registro incluem um export `.reg` da chave que contém o valor alterado, útil para resgate manual. Ele fica apenas em `%LOCALAPPDATA%\Lunyx\Backups`, com ACL do usuário, e não é enviado para fora.
-- Nenhum dado do computador é enviado para fora. A única saída de rede é a verificação manual de atualizações ("Verificar atualizações" na barra lateral), feita só quando você clica; ela apenas consulta a última release no GitHub.
-- Não existe botão de restauração universal: cada reversão exige backup e rotina própria validada.
+Comandos:
 
-## Requisitos
+| Ação | Comando |
+|---|---|
+| Rodar pelo `.bat` | `.\LUNYX.bat` |
+| Resgate sem interface | `.\LUNYX-RESCUE.bat` ou `Lunyx.App.exe --rescue` |
+| Build Release | `dotnet build .\Lunyx.App\Lunyx.App.csproj -c Release` |
+| Testes | `dotnet test .\Lunyx.Tests\Lunyx.Tests.csproj -c Release` |
+| Smoke de interface (PNG + texto) | `Lunyx.App.exe --ui-smoke C:\caminho\de\saida` |
+| Publicar exe único | `dotnet publish .\Lunyx.App\Lunyx.App.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true` |
 
-- Windows 10/11 x64 (validado em Windows 10 Pro 22H2, build 19045)
-- Baixando o `Lunyx.App.exe` da seção Releases: nenhum runtime separado é necessário (exe único autossuficiente)
-- Para compilar a partir do código: .NET 10 SDK
+- CI roda build + testes em runner Windows a cada push/pull request (`.github/workflows/build-test.yml`).
+- Push de tag `v*` publica a Release com o exe autossuficiente (`.github/workflows/release.yml`).
+- Dados de teste ficam isolados via `LUNYX_DATA_ROOT`; nunca rode testes contra dados reais.
+- Altere valores de sistema apenas por executores com backup — nada de escrita direta fora do fluxo acima.
 
-## Baixar e abrir (sem instalar nada)
+---
 
-1. Baixe `Lunyx.App.exe` na página de Releases deste repositório.
-2. Dê dois cliques no arquivo. Se o Windows mostrar um aviso de proteção (o exe não é assinado), clique em **Mais informações → Executar assim mesmo**.
-3. Na primeira tela, escolha seu objetivo: **Quero jogar melhor**, **Quero liberar espaço** ou **Só analisar meu PC**.
+## 🚧 Estado e requisitos
 
-Nada é instalado no sistema: o Lunyx guarda histórico, backups e logs apenas em `%LOCALAPPDATA%\Lunyx`.
+- ✅ Validado em **Windows 10 Pro 22H2 (build 19045)**, x64
+- ✅ Release `v1.0.0` com exe único (sem runtime separado)
+- ✅ 88 testes automatizados + CI verde
+- 🔒 Repositório privado por enquanto; **licença ainda não definida** — uso pessoal até a distribuição pública
 
-## Executar
-
-Na raiz do projeto:
-
-    .\LUNYX.bat
-
-Ou, a partir da pasta `Lunyx.App`:
-
-    dotnet run
-
-## Testar
-
-    dotnet test .\Lunyx.Tests\Lunyx.Tests.csproj -c Release
-
-Smoke de interface (gera PNG e um dump de texto de cada página, sem exibir janelas):
-
-    .\Lunyx.App\bin\Release\net10.0-windows\Lunyx.App.exe --ui-smoke C:\caminho\de\saida
-
-## Publicar
-
-    dotnet publish .\Lunyx.App\Lunyx.App.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true
-
-O build inicial é para validação local. A compatibilidade, o comportamento de limpeza e o diagnóstico devem ser testados em Windows 10 22H2 antes de distribuir a terceiros.
+<p align="center"><i>LUNYX • local-first • nenhuma telemetria • tudo reversível</i></p>
