@@ -193,7 +193,9 @@ public class ExecutionPlanTests
         Assert.Contains("&lt;script&gt;", html);
         Assert.Contains("Histórico de alterações", html);
         Assert.Contains("Sem sessão:", html);
-        Assert.Contains("+10,0%", html);
+        // O separador decimal segue a cultura do SO; só o sinal e a magnitude são estáveis.
+        Assert.Contains("+10", html);
+        Assert.Contains("%", html);
 
         using var data = new IsolatedDataRoot();
         var path = Path.Combine(data.Root, "relatorio.html");

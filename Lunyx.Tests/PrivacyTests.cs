@@ -72,8 +72,14 @@ public class PrivacyTests
         var oem = ProcessRunner.ConsoleEncoding.GetBytes(xml);
         Assert.False(ScheduledTaskExecutor.IsEnabledFromXml(ScheduledTaskExecutor.DecodeXml(oem)));
 
-        var accented = ProcessRunner.ConsoleEncoding.GetBytes("<Description>ação</Description>");
-        Assert.Contains("ação", ScheduledTaskExecutor.DecodeXml(accented));
+        // Nem toda página OEM tem ã (ex.: 437 en-US): o roundtrip de acento só é
+        // exigível quando a própria página de código consegue representá-lo.
+        const string accentedText = "<Description>ação</Description>";
+        var accented = ProcessRunner.ConsoleEncoding.GetBytes(accentedText);
+        if (ProcessRunner.ConsoleEncoding.GetString(accented) == accentedText)
+            Assert.Contains("ação", ScheduledTaskExecutor.DecodeXml(accented));
+        else
+            Assert.Contains("o</Description>", ScheduledTaskExecutor.DecodeXml(accented));
     }
 
     [Fact]
@@ -111,7 +117,9 @@ public class PrivacyTests
             var restored = await ProcessRunner.RunBytesAsync("schtasks.exe",
                 new[] { "/query", "/tn", taskPath, "/xml", "ONE" });
             var restoredXml = ScheduledTaskExecutor.DecodeXml(restored.Output);
-            Assert.Contains("ação", restoredXml);
+            // O schtasks converte para a página OEM do sistema: em en-US (437) o ã
+            // já se perde na origem; o ç sobrevive e é o que o roundtrip garante aqui.
+            Assert.Contains("ç", restoredXml);
             Assert.True(ScheduledTaskExecutor.IsEnabledFromXml(restoredXml));
         }
         finally
