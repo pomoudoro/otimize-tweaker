@@ -1,0 +1,209 @@
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+
+namespace Lunyx.App;
+
+public sealed record BenchmarkResult(
+    int Frames,
+    double AverageFps,
+    double OnePercentLowFps,
+    double PointOnePercentLowFps,
+    double AverageFrameTimeMs,
+    double P99FrameTimeMs,
+    double StdDevMs)
+{
+    public string Summary =>
+        $"Frames: {Frames}\nFPS médio: {AverageFps:F1}\n1% low: {OnePercentLowFps:F1}\n0,1% low: {PointOnePercentLowFps:F1}\n" +
+        $"Frametime médio: {AverageFrameTimeMs:F2} ms\nP99: {P99FrameTimeMs:F2} ms\nDesvio padrão: {StdDevMs:F2} ms";
+}
+
+public sealed record BenchmarkRecord(DateTimeOffset At, string Process, BenchmarkResult Result)
+{
+    public string DisplayLine =>
+        $"{At.LocalDateTime:dd/MM HH:mm} | {Process} | {Result.AverageFps:F1} FPS | " +
+        $"1% low {Result.OnePercentLowFps:F1} | 0,1% low {Result.PointOnePercentLowFps:F1}";
+}
+
+public static class BenchmarkService
+{
+    public static string? FindPresentMon(params string?[] candidates)
+    {
+        foreach (var candidate in candidates)
+            if (!string.IsNullOrWhiteSpace(candidate) && File.Exists(candidate)) return candidate;
+
+        var local = Path.Combine(AppPaths.RootDirectory, "Tools", "PresentMon.exe");
+        if (File.Exists(local)) return local;
+        var bundled = Path.Combine(AppContext.BaseDirectory, "PresentMon.exe");
+        return File.Exists(bundled) ? bundled : null;
+    }
+
+    public static async Task<BenchmarkResult> RunAsync(string presentMonPath, string processName,
+        TimeSpan duration, CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(presentMonPath))
+            throw new FileNotFoundException("PresentMon não encontrado.", presentMonPath);
+        if (string.IsNullOrWhiteSpace(processName))
+            throw new ArgumentException("Informe o nome do processo do jogo.", nameof(processName));
+
+        var output = Path.Combine(Path.GetTempPath(), "lunyx-bench-" + Guid.NewGuid().ToString("N") + ".csv");
+        try
+        {
+            // PresentMon 2.x usa opções com dois hífens; a 1.x usava um.
+            var prefix = await UsesLongOptionsAsync(presentMonPath, cancellationToken) ? "--" : "-";
+            var startInfo = new ProcessStartInfo(presentMonPath)
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+            foreach (var argument in new[]
+                     {
+                         prefix + "process_name", processName,
+                         prefix + "output_file", output,
+                         prefix + "stop_existing_session"
+                     })
+                startInfo.ArgumentList.Add(argument);
+
+            using var process = Process.Start(startInfo)
+                ?? throw new InvalidOperationException("Não foi possível iniciar o PresentMon.");
+            var stdout = process.StandardOutput.ReadToEndAsync(cancellationToken);
+            var stderr = process.StandardError.ReadToEndAsync(cancellationToken);
+            try
+            {
+                await Task.Delay(duration, cancellationToken);
+            }
+            finally
+            {
+                try { if (!process.HasExited) process.Kill(true); } catch { }
+            }
+
+            // Um processo que ignora Kill não pode travar a interface para sempre.
+            try
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+                await process.WaitForExitAsync(timeout.Token);
+            }
+            catch (OperationCanceledException) { }
+
+            var error = await stderr;
+            var outputText = await stdout;
+
+            if (!File.Exists(output))
+                throw new InvalidOperationException("PresentMon não gerou o CSV. " +
+                    (string.IsNullOrWhiteSpace(error) ? outputText.Trim() : error.Trim()));
+            return ParseCsv(output, processName);
+        }
+        finally
+        {
+            try { File.Delete(output); } catch { }
+        }
+    }
+
+    private static async Task<bool> UsesLongOptionsAsync(string presentMonPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var help = await ProcessRunner.RunAsync(presentMonPath, new[] { "--help" }, cancellationToken);
+            var text = help.Output + help.Error;
+            if (text.Contains("--process_name", StringComparison.OrdinalIgnoreCase)) return true;
+            if (text.Contains("-process_name", StringComparison.OrdinalIgnoreCase)) return false;
+        }
+        catch { }
+        return true; // PresentMon 2.x é a versão atual.
+    }
+
+    public static BenchmarkResult ParseCsv(string path, string? applicationFilter = null)
+    {
+        var lines = File.ReadAllLines(path);
+        if (lines.Length < 2) throw new InvalidDataException("CSV vazio.");
+
+        var header = SplitCsv(lines[0]);
+        var msIndex = Array.FindIndex(header,
+            column => column.Trim().Equals("msBetweenPresents", StringComparison.OrdinalIgnoreCase));
+        var appIndex = Array.FindIndex(header,
+            column => column.Trim().Equals("Application", StringComparison.OrdinalIgnoreCase));
+        if (msIndex < 0) throw new InvalidDataException("Coluna msBetweenPresents não encontrada.");
+
+        var frames = new List<double>();
+        for (var i = 1; i < lines.Length; i++)
+        {
+            var fields = SplitCsv(lines[i]);
+            if (fields.Length <= msIndex) continue;
+            if (applicationFilter is not null && appIndex >= 0 &&
+                !MatchesApplication(fields[appIndex], applicationFilter)) continue;
+            if (double.TryParse(fields[msIndex], NumberStyles.Float, CultureInfo.InvariantCulture, out var ms) && ms > 0)
+                frames.Add(ms);
+        }
+
+        if (frames.Count < 10)
+            throw new InvalidDataException($"Poucos frames válidos: {frames.Count}.");
+        frames.Sort();
+
+        var mean = frames.Average();
+        var p99 = Percentile(frames, 0.99);
+        var std = Math.Sqrt(frames.Sum(frame => (frame - mean) * (frame - mean)) / frames.Count);
+        return new BenchmarkResult(
+            frames.Count,
+            1000d / mean,
+            1000d / AverageWorst(frames, 0.01),
+            1000d / AverageWorst(frames, 0.001),
+            mean,
+            p99,
+            std);
+    }
+
+    public static async Task AddRecordAsync(BenchmarkResult result, string process)
+    {
+        var records = (await ListRecordsAsync()).ToList();
+        records.Add(new BenchmarkRecord(DateTimeOffset.Now, process, result));
+        await JsonFile.WriteAtomicAsync(AppPaths.BenchmarkPath, records.TakeLast(50).ToArray());
+    }
+
+    public static async Task<IReadOnlyList<BenchmarkRecord>> ListRecordsAsync() =>
+        await JsonFile.ReadAsync<BenchmarkRecord[]>(AppPaths.BenchmarkPath) ?? Array.Empty<BenchmarkRecord>();
+
+    private static bool MatchesApplication(string value, string filter)
+    {
+        var candidate = Path.GetFileNameWithoutExtension(value.Trim());
+        var expected = Path.GetFileNameWithoutExtension(filter.Trim());
+        return string.Equals(candidate, expected, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static double Percentile(IReadOnlyList<double> sorted, double percentile)
+    {
+        var index = (int)Math.Ceiling(percentile * sorted.Count) - 1;
+        return sorted[Math.Clamp(index, 0, sorted.Count - 1)];
+    }
+
+    private static double AverageWorst(IReadOnlyList<double> sorted, double fraction)
+    {
+        var count = Math.Max(1, (int)Math.Ceiling(sorted.Count * fraction));
+        var total = 0d;
+        for (var i = sorted.Count - count; i < sorted.Count; i++) total += sorted[i];
+        return total / count;
+    }
+
+    private static string[] SplitCsv(string line)
+    {
+        var fields = new List<string>();
+        var current = new System.Text.StringBuilder();
+        var quoted = false;
+        for (var i = 0; i < line.Length; i++)
+        {
+            var c = line[i];
+            if (quoted)
+            {
+                if (c == '"' && i + 1 < line.Length && line[i + 1] == '"') { current.Append('"'); i++; }
+                else if (c == '"') quoted = false;
+                else current.Append(c);
+            }
+            else if (c == '"') quoted = true;
+            else if (c == ',') { fields.Add(current.ToString()); current.Clear(); }
+            else current.Append(c);
+        }
+        fields.Add(current.ToString());
+        return fields.ToArray();
+    }
+}

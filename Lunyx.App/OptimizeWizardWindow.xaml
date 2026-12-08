@@ -1,0 +1,116 @@
+<Window x:Class="Lunyx.App.OptimizeWizardWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Lunyx - Otimizar agora" Height="760" Width="980"
+        MinHeight="640" MinWidth="840" WindowStartupLocation="CenterOwner"
+        Background="#0B0F16" Foreground="#E8EDF5" FontFamily="Segoe UI"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Grid Margin="30,24">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0">
+            <TextBlock Text="OTIMIZAR AGORA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/>
+            <TextBlock Text="Um passo de cada vez, com prévia antes de executar." FontSize="24" FontWeight="SemiBold" Margin="0,6,0,0"/>
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                <TextBlock x:Name="Step1Label" Text="1  Diagnóstico" Foreground="#72E0C1" FontSize="12" FontWeight="SemiBold" Margin="0,0,20,0"/>
+                <TextBlock x:Name="Step2Label" Text="2  Escolhas" Foreground="#63738A" FontSize="12" FontWeight="SemiBold" Margin="0,0,20,0"/>
+                <TextBlock x:Name="Step3Label" Text="3  Prévia" Foreground="#63738A" FontSize="12" FontWeight="SemiBold" Margin="0,0,20,0"/>
+                <TextBlock x:Name="Step4Label" Text="4  Resultado" Foreground="#63738A" FontSize="12" FontWeight="SemiBold"/>
+            </StackPanel>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="0,20,0,0">
+            <Grid x:Name="Step1Panel">
+                <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="DIAGNÓSTICO" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                        <TextBlock x:Name="DiagnosticDetails" Text="Coletando informações..." Foreground="#DCE5F0"
+                                   FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="24"/>
+                        <TextBlock x:Name="DiagnosticNote" Foreground="#91A1B5" FontSize="12"
+                                   TextWrapping="Wrap" Margin="0,14,0,0"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="Step2Panel" Visibility="Collapsed">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel>
+                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22">
+                            <StackPanel>
+                                <TextBlock Text="ESCOLHAS" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="Comece por um preset e ajuste o que quiser. Nada é aplicado nesta etapa."
+                                           Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <ComboBox x:Name="PresetCombo" Margin="0,14,0,0" Width="320" HorizontalAlignment="Left"
+                                          Background="#0F1722" Foreground="#E8EDF5" SelectionChanged="Preset_Changed">
+                                    <ComboBoxItem Content="Recomendado (espaço + jogo)" IsSelected="True"/>
+                                    <ComboBoxItem Content="Somente espaço"/>
+                                    <ComboBoxItem Content="Somente sessão de jogo"/>
+                                </ComboBox>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="LIBERAR ESPAÇO" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="Exclusão permanente. Desmarque o que quiser manter."
+                                           Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <ListBox x:Name="WizardCleanupList" Style="{StaticResource PlainList}"
+                                         ItemContainerStyle="{StaticResource PlainItem}"
+                                         ItemTemplate="{StaticResource CleanupCategoryTemplate}" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Text="PREPARAR PARA JOGAR" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                                <TextBlock Text="Ajustes temporários, restaurados ao encerrar a sessão."
+                                           Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                <TextBlock x:Name="SessionWarning"
+                                           Text="Existe uma sessão aberta ou pendente. Encerre/restaure antes de iniciar outra."
+                                           Foreground="#F2C98A" FontSize="12" TextWrapping="Wrap"
+                                           Margin="0,8,0,0" Visibility="Collapsed"/>
+                                <ListBox x:Name="WizardSessionList" Style="{StaticResource PlainList}"
+                                         ItemContainerStyle="{StaticResource PlainItem}"
+                                         ItemTemplate="{StaticResource SessionTweakTemplate}" Margin="0,12,0,0"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+
+            <Grid x:Name="Step3Panel" Visibility="Collapsed">
+                <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="PRÉVIA" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                        <TextBlock x:Name="PreviewDetails" Foreground="#DCE5F0" FontSize="13"
+                                   TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="23"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <Grid x:Name="Step4Panel" Visibility="Collapsed">
+                <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" VerticalAlignment="Top">
+                    <StackPanel>
+                        <TextBlock Text="RESULTADO" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/>
+                        <TextBlock x:Name="ResultDetails" Foreground="#DCE5F0" FontSize="13"
+                                   TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="23"/>
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Grid Grid.Row="2" Margin="0,18,0,0">
+            <Button x:Name="BackButton" Content="Voltar" Style="{StaticResource SecondaryButton}"
+                    HorizontalAlignment="Left" IsEnabled="False" Click="Back_Click"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="NextButton" Content="Avançar" Style="{StaticResource ActionButton}" IsDefault="True" Click="Next_Click"/>
+                <Button x:Name="CloseButton" Content="Fechar" Style="{StaticResource SecondaryButton}"
+                        Margin="10,0,0,0" IsCancel="True" Click="Close_Click"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
