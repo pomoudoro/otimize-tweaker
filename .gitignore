@@ -6,3 +6,13 @@
 plano.txt
 *.log
 publish/
+
+# Segredos e artefatos locais — nunca versionar
+.env*
+*.pfx
+*.p12
+*.pem
+*.key
+*.snk
+*.cer
+*.bak

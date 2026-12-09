@@ -251,10 +251,10 @@ public partial class OptimizeWizardWindow : Window
         Directory.CreateDirectory(directory);
         _scan = new CleanupScan(DateTime.Now.AddHours(-24), new[]
         {
-            new CleanupCategoryResult("Temp do usuário", new[] { @"C:\Users\PCMAIN\AppData\Local\Temp" }, 1240, 2_147_483_648L, CleanupRisk.Safe, true, ""),
+            new CleanupCategoryResult("Temp do usuário", new[] { @"C:\Users\Exemplo\AppData\Local\Temp" }, 1240, 2_147_483_648L, CleanupRisk.Safe, true, ""),
             new CleanupCategoryResult("Temp do Windows", new[] { @"C:\Windows\Temp" }, 388, 934_281_216L, CleanupRisk.Safe, true, ""),
             new CleanupCategoryResult("Cache do Windows Update", new[] { @"C:\Windows\SoftwareDistribution\Download" }, 214, 651_234_304L, CleanupRisk.Safe, true, ""),
-            new CleanupCategoryResult("Cache do Chrome", new[] { @"C:\Users\PCMAIN\AppData\Local\Google\Chrome\User Data\Default\Cache", @"C:\Users\PCMAIN\AppData\Local\Google\Chrome\User Data\Default\GPUCache" }, 902, 412_098_560L, CleanupRisk.Advanced, false, "Feche o Chrome antes; cookies, histórico e senhas não são tocados.")
+            new CleanupCategoryResult("Cache do Chrome", new[] { @"C:\Users\Exemplo\AppData\Local\Google\Chrome\User Data\Default\Cache", @"C:\Users\Exemplo\AppData\Local\Google\Chrome\User Data\Default\GPUCache" }, 902, 412_098_560L, CleanupRisk.Advanced, false, "Feche o Chrome antes; cookies, histórico e senhas não são tocados.")
         });
         _sessionPending = false;
         _diagnosticReady = true;

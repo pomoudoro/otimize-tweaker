@@ -184,6 +184,8 @@ valor atual ──► backup + manifesto SHA-256 ──► aplica ──► veri
 - A **limpeza de arquivos é permanente/irreversível** — e marcada como tal antes de acontecer.
 - Timer resolution é recurso global do sistema: ao restaurar, o Lunyx apenas libera o pedido dele,
   sem mexer no pedido de outros programas.
+- **Vulnerabilidades**: relato privado conforme o [SECURITY.md](SECURITY.md); não abra issue
+  pública com detalhes exploráveis.
 
 ---
 

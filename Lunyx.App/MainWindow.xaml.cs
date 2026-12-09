@@ -1300,13 +1300,13 @@ public sealed partial class MainWindow : Window
             "Total elegível: 1.842 arquivo(s), 3,7 GB.\nCritério: arquivos com mais de 24 horas.\n\nTudo vem marcado por padrão. Desmarque o que quiser manter e confirme a limpeza.";
         CleanupList.ItemsSource = new[]
         {
-            new CleanupCategoryItem(new CleanupCategoryResult("Temp do usuário", new[] { @"C:\Users\PCMAIN\AppData\Local\Temp" }, 1240, 2_147_483_648L, CleanupRisk.Safe, true, "")),
+            new CleanupCategoryItem(new CleanupCategoryResult("Temp do usuário", new[] { @"C:\Users\Exemplo\AppData\Local\Temp" }, 1240, 2_147_483_648L, CleanupRisk.Safe, true, "")),
             new CleanupCategoryItem(new CleanupCategoryResult("Temp do Windows", new[] { @"C:\Windows\Temp" }, 388, 934_281_216L, CleanupRisk.Safe, true, "")),
             new CleanupCategoryItem(new CleanupCategoryResult("Cache do Windows Update", new[] { @"C:\Windows\SoftwareDistribution\Download" }, 214, 651_234_304L, CleanupRisk.Safe, true, "")),
-            new CleanupCategoryItem(new CleanupCategoryResult("Cache do Chrome", new[] { @"C:\Users\PCMAIN\AppData\Local\Google\Chrome\User Data\Default\Cache" }, 902, 412_098_560L, CleanupRisk.Advanced, false, "Feche o Chrome antes; cookies, histórico e senhas não são tocados."))
+            new CleanupCategoryItem(new CleanupCategoryResult("Cache do Chrome", new[] { @"C:\Users\Exemplo\AppData\Local\Google\Chrome\User Data\Default\Cache" }, 902, 412_098_560L, CleanupRisk.Advanced, false, "Feche o Chrome antes; cookies, histórico e senhas não são tocados."))
         };
         SnapshotDetails.Text =
-            "Snapshot salvo com 13 itens:\nC:\\Users\\PCMAIN\\AppData\\Local\\Lunyx\\Data\\Snapshots\\snapshot-20261208-2110.json\n\n" +
+            "Snapshot salvo com 13 itens:\nC:\\Users\\Exemplo\\AppData\\Local\\Lunyx\\Data\\Snapshots\\snapshot-20261208-2110.json\n\n" +
             "• Build do Windows: 19045\n• Edição do Windows: Professional 22H2\n" +
             "• Plano de energia: Alto desempenho\n" +
             "• Espaço livre em C:\\: 412,30 GB\n• Ativar Game Mode: (não existe)";
@@ -1315,13 +1315,13 @@ public sealed partial class MainWindow : Window
             "Últimos ajustes temporários:\n• Plano de energia Ultimate Performance: Verificada\n• Desativar gravação do Game DVR: Verificada\n• Ativar Game Mode: Verificada";
         ProcessDetails.Text =
             "chrome  |  PID 12044  |  1204 MB\nLunyx.App  |  PID 8812  |  412 MB\nexplorer  |  PID 3020  |  188 MB\nDiscord  |  PID 7710  |  176 MB\n\nEsta visualização é somente leitura. Nenhum processo foi encerrado ou alterado.";
-        DuplicateFolder.Text = @"C:\Users\PCMAIN\Downloads";
+        DuplicateFolder.Text = @"C:\Users\Exemplo\Downloads";
         DuplicateDetails.Text =
             "6 cópia(s) em 3 grupo(s), 240,5 MB recuperáveis\n\n" +
-            "[120,0 MB] manter: C:\\Users\\PCMAIN\\Downloads\\setup.exe\n" +
-            "    mover: C:\\Users\\PCMAIN\\Downloads\\setup (1).exe\n" +
-            "[80,5 MB] manter: C:\\Users\\PCMAIN\\Downloads\\video.mp4\n" +
-            "    mover: C:\\Users\\PCMAIN\\Downloads\\video - cópia.mp4";
+            "[120,0 MB] manter: C:\\Users\\Exemplo\\Downloads\\setup.exe\n" +
+            "    mover: C:\\Users\\Exemplo\\Downloads\\setup (1).exe\n" +
+            "[80,5 MB] manter: C:\\Users\\Exemplo\\Downloads\\video.mp4\n" +
+            "    mover: C:\\Users\\Exemplo\\Downloads\\video - cópia.mp4";
         MaintenanceList.ItemsSource = new[]
         {
             new MaintenanceItem(new MaintenanceScan("recycle-bin", "Lixeira",
@@ -1371,14 +1371,14 @@ public sealed partial class MainWindow : Window
         StartupList.ItemsSource = new[]
         {
             new StartupItem(new StartupEntry("Discord",
-                @"C:\Users\PCMAIN\AppData\Local\Discord\Update.exe --processStart Discord.exe",
+                @"C:\Users\Exemplo\AppData\Local\Discord\Update.exe --processStart Discord.exe",
                 "HKCU", @"Software\Microsoft\Windows\CurrentVersion\Run", false), false),
             new StartupItem(new StartupEntry("Steam",
                 @"C:\Program Files (x86)\Steam\steam.exe -silent",
                 "HKLM", @"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run", true), false)
         };
         StartupDetails.Text = "2 entrada(s) no registro. Desmarque o que quiser desativar.";
-        PresentMonPath.Text = @"C:\Users\PCMAIN\AppData\Local\Lunyx\Tools\PresentMon.exe";
+        PresentMonPath.Text = @"C:\Users\Exemplo\AppData\Local\Lunyx\Tools\PresentMon.exe";
         BenchmarkProcess.Text = "exemplo";
         BenchmarkDetails.Text =
             "Frames: 3600\nFPS médio: 144,0\n1% low: 118,2\n0,1% low: 96,4\n" +
@@ -1395,7 +1395,7 @@ public sealed partial class MainWindow : Window
                 Scope = ChangeScope.TemporarySession, Reversibility = ChangeReversibility.Reversible,
                 Kind = ChangeKind.RegistryValue, Target = @"HKCU\Software\Microsoft\GameBar",
                 ValueName = "AutoGameModeEnabled", State = ChangeStatus.Verified,
-                BackupPath = @"C:\Users\PCMAIN\AppData\Local\Lunyx\Backups\sample",
+                BackupPath = @"C:\Users\Exemplo\AppData\Local\Lunyx\Backups\sample",
                 Details = "Garante o modo jogo do Windows ativo durante a sessão."
             },
             new ChangeEntry
@@ -1403,7 +1403,7 @@ public sealed partial class MainWindow : Window
                 CreatedAt = now.AddMinutes(-9), Action = "Plano de energia Ultimate Performance", Category = "Energia",
                 Scope = ChangeScope.TemporarySession, Reversibility = ChangeReversibility.Reversible,
                 Kind = ChangeKind.PowerPlan, Target = "Plano de energia ativo", State = ChangeStatus.Restored,
-                BackupPath = @"C:\Users\PCMAIN\AppData\Local\Lunyx\Backups\sample",
+                BackupPath = @"C:\Users\Exemplo\AppData\Local\Lunyx\Backups\sample",
                 Details = "Plano original restaurado ao encerrar a sessão.", RestoredAt = now.AddMinutes(-2)
             },
             new ChangeEntry
@@ -1419,7 +1419,7 @@ public sealed partial class MainWindow : Window
                 Scope = ChangeScope.TemporarySession, Reversibility = ChangeReversibility.Reversible,
                 Kind = ChangeKind.RegistryValue, Target = @"HKCU\System\GameConfigStore",
                 ValueName = "GameDVR_FSEBehaviorMode", State = ChangeStatus.Conflict,
-                BackupPath = @"C:\Users\PCMAIN\AppData\Local\Lunyx\Backups\sample",
+                BackupPath = @"C:\Users\Exemplo\AppData\Local\Lunyx\Backups\sample",
                 Error = "O estado atual difere do que o Lunyx aplicou. Nada foi sobrescrito."
             }
         };
