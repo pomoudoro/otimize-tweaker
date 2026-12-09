@@ -13,7 +13,7 @@
 
 | 🛡️ Seguro e reversível | 📊 Mensurável | 🔒 Local e privado |
 |---|---|---|
-| Backup com SHA-256 antes de escrever qualquer valor | Benchmark A/B: mede sem sessão, com sessão e mostra o delta | Nenhum dado sai do PC; só a checagem manual de updates usa a rede |
+| Backup com SHA-256 antes de escrever qualquer valor | Benchmark A/B em rodadas alternadas, com delta contra o ruído | Nenhum dado sai do PC; só a checagem manual de updates usa a rede |
 | Restauração individual com detecção de conflito | FPS médio, 1% low, 0,1% low e frametime (PresentMon) | Histórico, backups e logs ficam só em `%LOCALAPPDATA%\Lunyx` |
 | Modo resgate por linha de comando se a interface travar | Relatório HTML único para comparar antes/depois | Sem conta, sem instalação, sem serviços residentes |
 
@@ -102,6 +102,8 @@ um rótulo de evidência na tela:
 - ⚠️ **EVIDÊNCIA FRACA** — placebo provável no Windows atual, mantido por compatibilidade
 
 E o benchmark A/B abaixo mostra o número **da sua máquina**, não o de um vídeo qualquer.
+Ele repete rodadas alternadas e publica o ruído entre elas: quando o delta fica dentro do
+ruído, o veredito diz isso em vez de vender ganho.
 
 ---
 
@@ -110,6 +112,10 @@ E o benchmark A/B abaixo mostra o número **da sua máquina**, não o de um víd
 ### 🔍 Diagnóstico (somente leitura — não altera nada)
 
 - [x] Windows/build, CPU, GPU, RAM, disco, plano de energia, inicialização e processos
+- [x] Monitor: taxa atual × máxima do painel e resolução nativa (alerta quando o monitor está em 60 Hz)
+- [x] RAM: quantidade, canais (single/dual) e XMP/EXPO — os culpados comuns de stutter e 1% low
+- [x] Tipo do disco do sistema e do jogo (HDD × SSD)
+- [x] Apps conhecidos em segundo plano (navegadores, sync e atualizadores) com opção de suspender na sessão
 - [x] Veredito em linguagem simples (“pouco espaço”, “muitos programas ao ligar”…) + detalhes técnicos
 - [x] Aviso sobre o fim do suporte padrão do Windows 10
 - [x] Snapshot do sistema com comparação entre capturas
@@ -120,6 +126,7 @@ E o benchmark A/B abaixo mostra o número **da sua máquina**, não o de um víd
 - [x] Game DVR/captura off, fullscreen exclusivo respeitado, Game Mode on
 - [x] MMCSS, Nagle off nas interfaces ativas e timer de 0,5 ms na sessão
 - [x] Presets Competitivo / Equilibrado / Áudio-produção e seleção item a item
+- [x] Suspensão opcional de navegadores/sync/atualizadores detectados durante a sessão (retoma ao encerrar)
 - [x] Perfil permanente por executável: GPU dedicada + fullscreen exclusivo restauráveis
 - [x] Modo automático: abre o jogo → inicia a sessão; fecha → restaura tudo
 - [x] Detecção de jogos instalados (Steam, Epic, GOG, Riot/Valorant)
@@ -150,6 +157,7 @@ E o benchmark A/B abaixo mostra o número **da sua máquina**, não o de um víd
 
 - [x] Benchmark de 60 s via PresentMon (não incluso — você indica o caminho)
 - [x] **A/B automático** com delta percentual e restauração garantida ao final
+- [x] Alerta de FPS travado em taxa comum (60/120/144 Hz): possível VSync ou cap antes de comparar ajustes
 - [x] Histórico completo: permanentes × temporárias, filtros e verificação de divergência (drift)
 - [x] Relatório HTML único (snapshot + histórico + benchmarks) para suporte/comparação
 - [x] Exportação de backups em ZIP e retenção de backups antigos
@@ -181,16 +189,24 @@ valor atual ──► backup + manifesto SHA-256 ──► aplica ──► veri
 
 ## 📊 Benchmark A/B
 
-O botão **A/B com/sem sessão (30 s ×2)** mede o mesmo jogo na mesma cena, duas vezes:
+O botão **A/B com/sem sessão (15 s × 6)** mede o mesmo jogo na mesma cena em **3 rodadas
+alternadas**: sem sessão → com sessão, depois com sessão → sem sessão, e de novo sem → com.
+A ordem alterna de propósito, para que aquecimento e variação de fundo não favoreçam sempre
+o mesmo lado.
 
 ```text
-Sem sessão:  142,0 FPS · 1% low 110,0 · 0,1% low 88,0
-Com sessão:  148,5 FPS · 1% low 121,0 · 0,1% low 97,0
-Delta:       FPS +4,6% · 1% low +10,0% · 0,1% low +10,2%     ← exemplo ilustrativo
+Sem sessão (mediana):   142,0 FPS · 1% low 110,0 · 0,1% low 88,0
+Com sessão (mediana):   148,5 FPS · 1% low 121,0 · 0,1% low 97,0
+Delta:                  FPS +4,6% · 1% low +10,0% · 0,1% low +10,2%
+Ruído entre repetições: ±1,8% no FPS médio
+Veredito:               Delta acima do ruído: ganho consistente nas repetições.   ← exemplo ilustrativo
 ```
 
+- O valor publicado é a **mediana** de cada lado, não a média de uma medição solta.
+- O **ruído** é a maior variação entre repetições do FPS médio, em % da mediana.
+- Delta menor ou igual ao ruído recebe o veredito **“dentro do ruído”** — e o Lunyx não chama isso de ganho.
 - Exige sessão limpa (sem pendência) e o **PresentMon** da Microsoft instalado (não é baixado).
-- A sessão é encerrada/restaurada ao final **mesmo se a segunda medição falhar**.
+- A sessão é encerrada/restaurada ao final de **cada rodada**, mesmo se a medição falhar.
 - Os resultados ficam salvos e entram no relatório HTML.
 
 ---
@@ -229,6 +245,13 @@ Depende do gargalo. Em PC já limpo e limitado pela GPU, o FPS médio muda pouco
 aparece em **1% low, frametime e stutter**. Se o A/B mostrar ~0% no seu jogo, o Lunyx
 mostra ~0% (e você desmarca os itens).
 
+**Meu monitor é de 144 Hz, mas o jogo fica em 60. Por quê?**
+A análise compara a taxa atual com a máxima do painel e o benchmark avisa quando o FPS
+encosta numa taxa comum (60/120/144). Confira, nesta ordem: taxa de atualização no Windows,
+VSync/cap dentro do jogo, cap no driver e o cabo/porta usado. O Lunyx não altera esses
+ajustes sozinho — ele mostra onde olhar. **VRR/G-Sync/FreeSync não é detectado**: essa
+configuração vive no driver da GPU, não no Windows, então confirme no painel da NVIDIA/AMD.
+
 **Meu anti-cheat (Vanguard etc.) pode reclamar?**
 O Lunyx não lê memória, não injeta código e não toca em arquivos do jogo — só em
 configurações do Windows e na prioridade do processo. Ainda assim, cada anti-cheat tem
@@ -251,9 +274,17 @@ Ajustes temporários pendentes podem ser restaurados antes pelo modo resgate.
 ## 🛠️ Para desenvolvedores
 
 ```text
-Lunyx.App/     Aplicativo WPF (.NET 10, net10.0-windows)
-Lunyx.Tests/   Testes xUnit (ledger, backup/restore, sessão, descoberta, benchmarks…)
-.github/       CI (build+testes) e release do exe único por tag v*
+Lunyx.App/                     Aplicativo WPF (.NET 10, net10.0-windows)
+  MainWindow.xaml.cs           shell, navegação e ciclo de vida
+  MainWindow.Gaming.cs         sessão, watcher, benchmark e perfil por jogo
+  MainWindow.System.cs         HAGS, efeitos visuais, inicialização e processos
+  MainWindow.Items.cs          view models das listas
+  DisplayAuditService.cs       taxa de atualização/resolução atual × máxima
+  HardwareAuditService.cs      RAM (canais/XMP) e tipo de disco via WMI
+  BackgroundAppAuditService.cs apps de segundo plano e tweaks de suspensão
+  ProcessSuspensionExecutor.cs suspende/retoma processo com backup
+Lunyx.Tests/                   Testes xUnit (110)
+.github/                       CI (build+testes) e release do exe único por tag v*
 ```
 
 Fluxo por tipo de mudança:
@@ -278,6 +309,7 @@ Comandos:
 
 - CI roda build + testes em runner Windows a cada push/pull request (`.github/workflows/build-test.yml`).
 - Push de tag `v*` publica a Release com o exe autossuficiente (`.github/workflows/release.yml`).
+- O exe é comprimido no publish (`EnableCompressionInSingleFile`); a assinatura entra no CI quando os secrets `SIGNING_CERT_BASE64` e `SIGNING_CERT_PASSWORD` existem.
 - Dados de teste ficam isolados via `LUNYX_DATA_ROOT`; nunca rode testes contra dados reais.
 - Altere valores de sistema apenas por executores com backup — nada de escrita direta fora do fluxo acima.
 
@@ -287,7 +319,8 @@ Comandos:
 
 - ✅ Validado em **Windows 10 Pro 22H2 (build 19045)**, x64
 - ✅ Release `v1.0.0` com exe único (sem runtime separado)
-- ✅ 88 testes automatizados + CI verde
-- 🔒 Repositório privado por enquanto; **licença ainda não definida** — uso pessoal até a distribuição pública
+- ✅ 110 testes automatizados + CI verde
+- 📄 Licença **MIT** — veja [LICENSE](LICENSE); o repositório é público.
+- 🔐 Assinatura opcional no CI: configure `SIGNING_CERT_BASE64` e `SIGNING_CERT_PASSWORD` para publicar sem o aviso do SmartScreen.
 
 <p align="center"><i>LUNYX • local-first • nenhuma telemetria • tudo reversível</i></p>

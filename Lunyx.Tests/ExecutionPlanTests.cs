@@ -88,13 +88,70 @@ public class ExecutionPlanTests
             () => Task.FromResult(++calls == 1 ? baseline : withSession),
             tweaks => Task.FromResult(new SessionResult(true, "sessão ok", Array.Empty<ChangeEntry>())),
             () => { ended = true; return Task.FromResult(new SessionResult(true, "fim", Array.Empty<ChangeEntry>())); },
-            new[] { TweakCatalog.SessionTweaks[0] });
+            new[] { TweakCatalog.SessionTweaks[0] }, rounds: 1);
 
         Assert.Equal(2, calls);
         Assert.True(ended);
         Assert.Equal(10d, comparison.AverageFpsDeltaPercent, 6);
         Assert.Equal(10d, comparison.OnePercentLowDeltaPercent, 6);
         Assert.Single(await BenchmarkService.ListComparisonRecordsAsync());
+    }
+
+    [Fact]
+    public async Task Benchmark_ab_alternates_order_and_reports_noise_floor()
+    {
+        using var data = new IsolatedDataRoot();
+        var sessionOpen = false;
+        var order = new List<bool>();
+        var baseline = new[] { 100d, 101d, 99d };
+        var withSession = new[] { 110d, 111d, 109d };
+        var baselineIndex = 0;
+        var sessionIndex = 0;
+
+        var comparison = await BenchmarkService.RunComparisonCoreAsync(
+            () =>
+            {
+                order.Add(sessionOpen);
+                return Task.FromResult(sessionOpen
+                    ? new BenchmarkResult(1000, withSession[sessionIndex++], 80, 60, 10, 12, 1)
+                    : new BenchmarkResult(1000, baseline[baselineIndex++], 80, 60, 10, 12, 1));
+            },
+            tweaks => { sessionOpen = true; return Task.FromResult(new SessionResult(true, "sessão ok", Array.Empty<ChangeEntry>())); },
+            () => { sessionOpen = false; return Task.FromResult(new SessionResult(true, "fim", Array.Empty<ChangeEntry>())); },
+            new[] { TweakCatalog.SessionTweaks[0] }, rounds: 3);
+
+        Assert.Equal(new[] { false, true, true, false, false, true }, order);
+        Assert.Equal(3, comparison.Rounds);
+        Assert.Equal(100d, comparison.Baseline.AverageFps, 6); // mediana, não média
+        Assert.Equal(110d, comparison.WithSession.AverageFps, 6);
+        Assert.Equal(10d, comparison.AverageFpsDeltaPercent, 6);
+        Assert.Equal(2d, comparison.NoiseFloorPercent, 6); // (101 - 99) / 100
+        Assert.False(comparison.WithinNoise);
+        Assert.Contains("acima do ruído", comparison.Verdict);
+        Assert.Contains("ruído", comparison.Summary);
+    }
+
+    [Fact]
+    public async Task Benchmark_ab_flags_delta_within_noise()
+    {
+        using var data = new IsolatedDataRoot();
+        var sessionOpen = false;
+        var baseline = new[] { 100d, 101d, 99d };
+        var withSession = new[] { 100.5d, 101.5d, 99.5d };
+        var baselineIndex = 0;
+        var sessionIndex = 0;
+
+        var comparison = await BenchmarkService.RunComparisonCoreAsync(
+            () => Task.FromResult(sessionOpen
+                ? new BenchmarkResult(1000, withSession[sessionIndex++], 80, 60, 10, 12, 1)
+                : new BenchmarkResult(1000, baseline[baselineIndex++], 80, 60, 10, 12, 1)),
+            tweaks => { sessionOpen = true; return Task.FromResult(new SessionResult(true, "sessão ok", Array.Empty<ChangeEntry>())); },
+            () => { sessionOpen = false; return Task.FromResult(new SessionResult(true, "fim", Array.Empty<ChangeEntry>())); },
+            Array.Empty<TweakDefinition>(), rounds: 3);
+
+        Assert.True(comparison.WithinNoise);
+        Assert.Contains("dentro do ruído", comparison.Verdict);
+        Assert.Contains("dentro do ruído", comparison.Summary);
     }
 
     [Fact]
@@ -113,7 +170,7 @@ public class ExecutionPlanTests
             },
             tweaks => Task.FromResult(new SessionResult(true, "ok", Array.Empty<ChangeEntry>())),
             () => { ended = true; return Task.FromResult(new SessionResult(true, "fim", Array.Empty<ChangeEntry>())); },
-            Array.Empty<TweakDefinition>()));
+            Array.Empty<TweakDefinition>(), rounds: 1));
 
         Assert.True(ended);
         Assert.Empty(await BenchmarkService.ListComparisonRecordsAsync());

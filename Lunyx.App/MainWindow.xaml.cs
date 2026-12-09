@@ -10,163 +10,7 @@ using System.Windows.Threading;
 
 namespace Lunyx.App;
 
-public sealed class HistoryItem
-{
-    public HistoryItem(ChangeEntry entry)
-    {
-        EntryId = entry.Id;
-        Headline = $"{entry.Action}  ·  {entry.StateLabel}";
-        Meta = $"{entry.CreatedAt.LocalDateTime:dd/MM/yyyy HH:mm}  |  {entry.ScopeLabel}  |  {entry.ReversibilityLabel}";
-        Details = (string.IsNullOrWhiteSpace(entry.Target) ? "" : $"Destino: {entry.Target}\n") + entry.Details;
-        Error = string.IsNullOrWhiteSpace(entry.Error) ? "" : "Aviso: " + entry.Error;
-        CanRestore = entry.CanRestore;
-    }
-
-    public Guid EntryId { get; }
-    public string Headline { get; }
-    public string Meta { get; }
-    public string Details { get; }
-    public string Error { get; }
-    public bool CanRestore { get; }
-}
-
-public sealed class SessionTweakItem
-{
-    public SessionTweakItem(TweakDefinition tweak)
-    {
-        Tweak = tweak;
-        Name = tweak.Name;
-        Description = tweak.Description;
-    }
-
-    public TweakDefinition Tweak { get; }
-    public string Name { get; }
-    public string Description { get; }
-    public bool IsSelected { get; set; } = true;
-
-    public bool RequiresAdmin => Tweak.Kind is ChangeKind.ServiceStartup
-        or ChangeKind.ScheduledTask or ChangeKind.PowerPlan
-        || Tweak.Payload is RegistryTweakPayload { Hive: "HKLM" };
-
-    public string Badge => RequiresAdmin
-        ? "ADMIN"
-        : TweakEvidenceInfo.Label(Tweak.Evidence);
-
-    public Brush BadgeBrush => new SolidColorBrush(RequiresAdmin
-        ? Color.FromRgb(242, 201, 138)
-        : Tweak.Evidence is TweakEvidence.LowImpact or TweakEvidence.PlaceboLikely
-            ? Color.FromRgb(140, 154, 175)
-            : Color.FromRgb(114, 224, 193));
-
-    public Brush BadgeBackground => new SolidColorBrush(RequiresAdmin
-        ? Color.FromRgb(58, 46, 23)
-        : Tweak.Evidence is TweakEvidence.LowImpact or TweakEvidence.PlaceboLikely
-            ? Color.FromRgb(30, 41, 59)
-            : Color.FromRgb(23, 53, 44));
-}
-
-public sealed class CleanupCategoryItem
-{
-    public CleanupCategoryItem(CleanupCategoryResult result)
-    {
-        Result = result;
-        Label = result.Label;
-        Path = result.Path;
-        SizeLabel = result.SizeLabel;
-        FileCountLabel = $"{result.FileCount} arquivo(s)";
-        IsSelected = result.SelectedByDefault;
-    }
-
-    public CleanupCategoryResult Result { get; }
-    public string Label { get; }
-    public string Path { get; }
-    public string SizeLabel { get; }
-    public string FileCountLabel { get; }
-    public bool IsSelected { get; set; }
-
-    public string RiskLabel => Result.Risk switch
-    {
-        CleanupRisk.Safe => "SEGURO",
-        CleanupRisk.Advanced => "AVANÇADO",
-        _ => "IRREVERSÍVEL"
-    };
-
-    public Brush RiskBrush => new SolidColorBrush(Result.Risk switch
-    {
-        CleanupRisk.Safe => Color.FromRgb(114, 224, 193),
-        CleanupRisk.Advanced => Color.FromRgb(242, 201, 138),
-        _ => Color.FromRgb(240, 166, 166)
-    });
-
-    public string Warning => Result.Warning;
-    public Visibility WarningVisibility =>
-        string.IsNullOrWhiteSpace(Result.Warning) ? Visibility.Collapsed : Visibility.Visible;
-}
-
-public sealed class MaintenanceItem
-{
-    public MaintenanceItem(MaintenanceScan scan) => Scan = scan;
-
-    public MaintenanceScan Scan { get; }
-    public string Id => Scan.Id;
-    public string Name => Scan.Name;
-    public string Description => Scan.Description;
-    public string State => Scan.State;
-    public string Warning => Scan.Warning;
-    public string ActionLabel => Scan.ActionLabel;
-    public bool CanRun => Scan.CanRun;
-    public string RiskLabel => Scan.RiskLabel;
-
-    public Brush RiskBrush => new SolidColorBrush(Scan.Risk == MaintenanceRisk.Irreversible
-        ? Color.FromRgb(240, 166, 166)
-        : Color.FromRgb(114, 224, 193));
-}
-
-public sealed class PrivacyTweakItem
-{
-    public PrivacyTweakItem(PrivacyTweak option, bool elevated)
-    {
-        Option = option;
-        var blocked = option.RequiresAdmin && !elevated;
-        CanSelect = !blocked;
-        IsSelected = option.Recommended && !blocked;
-    }
-
-    public PrivacyTweak Option { get; }
-    public string Name => Option.Tweak.Name;
-    public string Description => Option.Tweak.Description;
-    public string Impact => Option.Impact;
-    public string Group => Option.Group;
-    public bool CanSelect { get; }
-    public bool IsSelected { get; set; }
-
-    public string Badge => Option.RequiresAdmin ? "ADMIN" : Option.Recommended ? "RECOMENDADO" : "OPCIONAL";
-
-    public Brush BadgeBrush => new SolidColorBrush(Option.RequiresAdmin
-        ? Color.FromRgb(242, 201, 138)
-        : Option.Recommended ? Color.FromRgb(114, 224, 193) : Color.FromRgb(140, 154, 175));
-}
-
-public sealed class StartupItem
-{
-    public StartupItem(StartupEntry entry, bool elevated)
-    {
-        Entry = entry;
-        CanSelect = !entry.RequiresAdmin || elevated;
-        IsSelected = true;
-    }
-
-    public StartupEntry Entry { get; }
-    public string Name => Entry.Name;
-    public string Command => Entry.Command;
-    public string Hive => Entry.Hive + (Entry.RequiresAdmin ? " · ADMIN" : "");
-    public bool CanSelect { get; }
-    public bool IsSelected { get; set; }
-}
-
-public enum FirstRunGoal { Play, FreeSpace, Analyze }
-
-public partial class MainWindow : Window
+public sealed partial class MainWindow : Window
 {
     private SystemSnapshot? _snapshot;
     private CleanupScan? _cleanupScan;
@@ -177,6 +21,7 @@ public partial class MainWindow : Window
     private readonly HashSet<Guid> _autoPriorityEntries = new();
     private string? _autoSessionId;
     private TweakDefinition[] _watchedTweaks = Array.Empty<TweakDefinition>();
+    private bool _suspendBackgroundDuringWatch;
     private readonly List<GameCandidate> _discoveredGames = new();
     private readonly SemaphoreSlim _autoGate = new(1, 1);
     private bool _benchmarkRunning;
@@ -206,6 +51,7 @@ public partial class MainWindow : Window
         Loaded -= MainWindow_Loaded;
         if (RenderMode) return;
         RefreshElevationUi();
+        await ApplyPreferencesAsync();
         await RefreshSessionUiAsync();
         await CheckRecoveryAsync();
         await RunFirstRunAsync();
@@ -326,17 +172,89 @@ public partial class MainWindow : Window
         Analyze_Click(sender, e);
     }
 
-    private void GamingJump_Click(object sender, RoutedEventArgs e)
+    private static readonly Brush SegmentSelectedBackground = FrozenBrush(0x17, 0x35, 0x2F);
+    private static readonly Brush SegmentIdleBackground = FrozenBrush(0x11, 0x1A, 0x26);
+    private static readonly Brush SegmentSelectedForeground = FrozenBrush(0x72, 0xE0, 0xC1);
+    private static readonly Brush SegmentIdleForeground = FrozenBrush(0xA4, 0xB3, 0xC5);
+
+    private static Brush FrozenBrush(byte r, byte g, byte b)
+    {
+        var brush = new SolidColorBrush(Color.FromRgb(r, g, b));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static void SetSegment(Button button, bool selected)
+    {
+        button.Background = selected ? SegmentSelectedBackground : SegmentIdleBackground;
+        button.Foreground = selected ? SegmentSelectedForeground : SegmentIdleForeground;
+    }
+
+    private void OptimizeTab_Click(object sender, RoutedEventArgs e)
     {
         if (sender is not Button button || button.Tag is not string tag) return;
-        FrameworkElement? target = tag switch
+        var secure = tag == "secure";
+        OptimizeSecureGroup.Visibility = secure ? Visibility.Visible : Visibility.Collapsed;
+        OptimizeAdvancedGroup.Visibility = secure ? Visibility.Collapsed : Visibility.Visible;
+        SetSegment(OptimizeSecureTab, secure);
+        SetSegment(OptimizeAdvancedTab, !secure);
+    }
+
+    private void GamingTab_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.Tag is not string tag) return;
+        var session = tag == "session";
+        var game = tag == "game";
+        var bench = tag == "bench";
+        GamingSessionGroup.Visibility = session ? Visibility.Visible : Visibility.Collapsed;
+        GamingGameGroup.Visibility = game ? Visibility.Visible : Visibility.Collapsed;
+        GamingBenchGroup.Visibility = bench ? Visibility.Visible : Visibility.Collapsed;
+        SetSegment(GamingSessionTab, session);
+        SetSegment(GamingGameTab, game);
+        SetSegment(GamingBenchTab, bench);
+        if (bench) RefreshBenchmarkProcesses();
+    }
+
+    private async void RefreshBenchmarkProcesses()
+    {
+        if (RenderMode)
         {
-            "session" => GamingSessionPanel,
-            "game" => GameProfilePanel,
-            "bench" => BenchmarkPanel,
-            _ => null
-        };
-        target?.BringIntoView();
+            BenchmarkProcessPicker.ItemsSource = new[] { "Cyberpunk2077", "cs2", "ForzaHorizon5" };
+            return;
+        }
+
+        try
+        {
+            var names = await Task.Run(() => Process.GetProcesses()
+                .Where(process => !string.IsNullOrWhiteSpace(process.MainWindowTitle))
+                .Select(process => process.ProcessName)
+                .Where(name => !string.IsNullOrWhiteSpace(name) &&
+                               !name.Equals("Lunyx.App", StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                .ToArray());
+
+            BenchmarkProcessPicker.ItemsSource = names;
+            BenchmarkProcessPicker.SelectedIndex = -1;
+            BenchmarkProcessPicker.ToolTip = names.Length == 0
+                ? "Nenhum processo com janela aberta agora."
+                : $"{names.Length} processos com janela aberta.";
+        }
+        catch (Exception ex)
+        {
+            BenchmarkProcessPicker.ToolTip = "Falha ao listar processos: " + ex.Message;
+        }
+    }
+
+    private void BenchmarkProcess_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (BenchmarkProcessHint is not null)
+            BenchmarkProcessHint.Visibility = BenchmarkProcessPicker.SelectedIndex < 0
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+
+        if (BenchmarkProcessPicker?.SelectedItem is string name && !string.IsNullOrWhiteSpace(name))
+            BenchmarkProcess.Text = name;
     }
 
     // ---------------------------------------------------------------- navegação
@@ -465,16 +383,9 @@ public partial class MainWindow : Window
             DiskSubMetric.Text = $"livres de {_snapshot.DriveTotalGb:F0} GB";
             CpuLoadMetric.Text = $"{_snapshot.CpuLoadPercent:F0}%";
             SystemSummary.Text = _snapshot.Summary;
-            NextAction.Text = _snapshot.IsWindows10EndOfSupport
-                ? "Seu Windows 10 está fora do suporte padrão desde 14/10/2025. Mantenha as atualizações de segurança disponíveis e avalie as opções oficiais de suporte ou migração."
-                : "Revise o espaço livre e os programas de inicialização. Só recomendamos ajustes quando houver evidência de benefício.";
-            AnalysisDetails.Text = string.Join("\n", AnalysisInsights.Build(_snapshot)) +
-                "\n\nDetalhes técnicos\n" + _snapshot.Summary + "\n\nGPU: " + _snapshot.GpuName +
-                $"\nUso momentâneo de CPU: {_snapshot.CpuLoadPercent:F1}%" +
-                $"\nProcessadores lógicos: {_snapshot.LogicalProcessors}" +
-                $"\nProcessos ativos: {_snapshot.RunningProcessCount}" +
-                $"\nEntradas de inicialização encontradas: {_snapshot.StartupEntryCount}" +
-                "\n\nProcessos com maior memória:\n• " + string.Join("\n• ", _snapshot.TopProcesses);
+            _findings = FindingBuilder.Build(_snapshot);
+            ApplyFindings();
+            AnalysisDetails.Text = BuildTechnicalDetails(_snapshot);
             ShowPage("analyze", "DIAGNÓSTICO", "Análise concluída.", "Dados coletados localmente. Nenhuma configuração foi alterada.");
         }
         catch (Exception ex)
@@ -483,6 +394,76 @@ public partial class MainWindow : Window
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally { SetBusy(false); }
+    }
+
+    private static string DescribeBackgroundApps()
+    {
+        try
+        {
+            var apps = BackgroundAppAuditService.Audit();
+            return apps.Count == 0
+                ? "• nenhum detectado agora"
+                : string.Join("\n", apps.Select(app => $"• {app.DisplayLine} · {app.Category}"));
+        }
+        catch (Exception ex)
+        {
+            return "• falha ao listar: " + ex.Message;
+        }
+    }
+
+    private static string BuildTechnicalDetails(SystemSnapshot snapshot, string? backgroundApps = null) =>
+        string.Join("\n", new[]
+        {
+            $"Windows: {snapshot.WindowsName} {snapshot.WindowsVersion} (build {snapshot.Build})",
+            $"CPU: {snapshot.CpuName} — {snapshot.LogicalProcessors} processadores lógicos",
+            $"GPU: {snapshot.GpuName}",
+            $"Memória: {snapshot.AvailableRamGb:F1} GB disponíveis de {snapshot.TotalRamGb:F1} GB",
+            $"Unidade {snapshot.SystemDrive}: {snapshot.DriveFreeGb:F1} GB livres de {snapshot.DriveTotalGb:F1} GB",
+            $"Inicialização: {snapshot.StartupEntryCount} entradas encontradas",
+            $"Plano de energia: {snapshot.PowerPlan}",
+            $"Processos em execução: {snapshot.RunningProcessCount}",
+            $"Uso momentâneo de CPU: {snapshot.CpuLoadPercent:F1}%"
+        }) +
+        "\n\nProcessos com maior memória:\n• " + string.Join("\n• ", snapshot.TopProcesses) +
+        "\n\nApps conhecidos em segundo plano:\n" + (backgroundApps ?? DescribeBackgroundApps());
+
+    // ---------------------------------------------------------------- preferências
+
+    private async Task ApplyPreferencesAsync()
+    {
+        try
+        {
+            var settings = await SettingsService.LoadAsync();
+            if (!string.IsNullOrWhiteSpace(settings.PresentMonPath))
+                PresentMonPath.Text = settings.PresentMonPath;
+            if (!string.IsNullOrWhiteSpace(settings.BenchmarkProcess))
+                BenchmarkProcess.Text = settings.BenchmarkProcess;
+            if (settings.SessionPreset is { } preset
+                && preset >= 0 && preset < SessionPresetPicker.Items.Count)
+                SessionPresetPicker.SelectedIndex = preset;
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Falha ao aplicar preferências: " + ex.Message);
+        }
+    }
+
+    private async Task SavePreferencesAsync()
+    {
+        try
+        {
+            var current = await SettingsService.LoadAsync();
+            await SettingsService.SaveAsync(current with
+            {
+                PresentMonPath = PresentMonPath.Text.Trim(),
+                BenchmarkProcess = BenchmarkProcess.Text.Trim(),
+                SessionPreset = SessionPresetPicker.SelectedIndex
+            });
+        }
+        catch (Exception ex)
+        {
+            AppLog.Warn("Falha ao salvar preferências: " + ex.Message);
+        }
     }
 
     private async void CaptureSnapshot_Click(object sender, RoutedEventArgs e)
@@ -907,810 +888,6 @@ public partial class MainWindow : Window
         finally { SetBusy(false); }
     }
 
-    private void StartWatch_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var path = GameExecutable.Text.Trim();
-        if (!File.Exists(path))
-        {
-            MessageBox.Show(this, "Escolha um executável válido antes de monitorar.", "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        _watchedTweaks = (SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>
-                          ?? Array.Empty<SessionTweakItem>())
-            .Where(item => item.IsSelected).Select(item => item.Tweak).ToArray();
-        if (_watchedTweaks.Length == 0)
-        {
-            MessageBox.Show(this, "Marque ao menos um ajuste de sessão antes de monitorar.", "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        _gameWatcher?.Dispose();
-        _gameWatcher = new GameWatcher(new SystemGameProcessProvider());
-        _gameWatcher.GameStarted += OnGameStartedAsync;
-        _gameWatcher.GameStopped += OnGameStoppedAsync;
-        _gameWatcher.Start(path);
-
-        StartWatchButton.IsEnabled = false;
-        StopWatchButton.IsEnabled = true;
-        WatchStatus.Text = $"Monitorando {Path.GetFileName(path)} a cada 5 s. A sessão inicia quando o jogo abrir.";
-    }
-
-    private void StopWatch_Click(object sender, RoutedEventArgs e)
-    {
-        _gameWatcher?.Dispose();
-        _gameWatcher = null;
-        StartWatchButton.IsEnabled = true;
-        StopWatchButton.IsEnabled = false;
-        WatchStatus.Text = "Monitoramento parado. Se houver sessão automática ativa, encerre em \"Encerrar e restaurar\".";
-    }
-
-    private async Task OnGameStartedAsync(GameProcess game)
-    {
-        await _autoGate.WaitAsync();
-        try
-        {
-            await Dispatcher.InvokeAsync(() =>
-                WatchStatus.Text = $"Jogo detectado: {game.Name} (PID {game.Id}). Preparando a sessão...");
-
-            var recovery = await RecoveryService.InspectAsync();
-            var sessionEntries = Array.Empty<ChangeEntry>();
-            if (!recovery.HasPending)
-            {
-                var session = await new GamingSessionService().StartAsync(_watchedTweaks);
-                sessionEntries = session.Entries.ToArray();
-                if (sessionEntries.Any(entry => entry.NeedsRestore))
-                    _autoSessionId = sessionEntries.FirstOrDefault()?.SessionId;
-                await Dispatcher.InvokeAsync(() => WatchStatus.Text = "Sessão automática: " + session.Message);
-            }
-            else
-            {
-                await Dispatcher.InvokeAsync(() => WatchStatus.Text =
-                    "Já existe sessão pendente; a prioridade será ajustada, mas a sessão não será iniciada.");
-            }
-
-            var priorityTweak = new TweakDefinition("auto.priority." + game.Id,
-                "Prioridade alta: " + game.Name, "Jogos",
-                "Prioridade de CPU elevada e tentativa de I/O alta enquanto o jogo roda (I/O pode exigir administrador).",
-                ChangeKind.ProcessPriority, ChangeScope.TemporarySession, ChangeReversibility.Reversible,
-                new ProcessPriorityTweakPayload(game.Id, game.Name));
-            var entry = await new ProcessPriorityExecutor()
-                .ApplyAsync(priorityTweak, sessionEntries.FirstOrDefault()?.SessionId ?? "");
-            await ChangeLedger.AddAsync(entry);
-            if (entry.NeedsRestore) _autoPriorityEntries.Add(entry.Id);
-
-            await Dispatcher.InvokeAsync(() =>
-            {
-                WatchStatus.Text += $"\nPrioridade: {entry.StateLabel}" +
-                                     (string.IsNullOrEmpty(entry.Error) ? "" : " - " + entry.Error);
-                _ = RefreshSessionUiAsync();
-                _ = RefreshHistoryAsync();
-            });
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha na sessão automática", ex);
-            await Dispatcher.InvokeAsync(() => WatchStatus.Text = "Falha na automação: " + ex.Message);
-        }
-        finally { _autoGate.Release(); }
-    }
-
-    private async Task OnGameStoppedAsync(GameProcess game)
-    {
-        await _autoGate.WaitAsync();
-        try
-        {
-            await Dispatcher.InvokeAsync(() => WatchStatus.Text = $"Jogo encerrado: {game.Name}. Restaurando...");
-
-            if (_autoPriorityEntries.Count > 0)
-            {
-                var messages = new List<string>();
-                foreach (var priorityId in _autoPriorityEntries.ToArray())
-                {
-                    var result = await new RestoreService().RestoreAsync(priorityId);
-                    messages.Add(result.Message);
-                }
-                _autoPriorityEntries.Clear();
-                await Dispatcher.InvokeAsync(() =>
-                    WatchStatus.Text += "\nPrioridade: " + string.Join(" | ", messages));
-            }
-
-            if (_autoSessionId is not null)
-            {
-                var end = await new GamingSessionService().EndAsync();
-                _autoSessionId = null;
-                await Dispatcher.InvokeAsync(() => WatchStatus.Text += "\nSessão encerrada: " + end.Message);
-            }
-
-            await Dispatcher.InvokeAsync(() =>
-            {
-                _ = RefreshSessionUiAsync();
-                _ = RefreshHistoryAsync();
-            });
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha ao encerrar a sessão automática", ex);
-            await Dispatcher.InvokeAsync(() => WatchStatus.Text = "Falha ao restaurar a automação: " + ex.Message);
-        }
-        finally { _autoGate.Release(); }
-    }
-
-    private async void EnableHags_Click(object sender, RoutedEventArgs e) => await ApplyHagsAsync(true);
-    private async void DisableHags_Click(object sender, RoutedEventArgs e) => await ApplyHagsAsync(false);
-
-    private async Task ApplyHagsAsync(bool enable)
-    {
-        if (_isBusy) return;
-        var answer = MessageBox.Show(this,
-            (enable ? "Ativar" : "Desativar") + " HAGS?\n\n" +
-            "Requer reinício. O valor atual será salvo em backup e a alteração pode ser restaurada no histórico.",
-            "HAGS", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        SetBusy(true, "Ajustando HAGS...");
-        try
-        {
-            var entry = await new RegistryValueExecutor().ApplyAsync(GraphicsService.BuildHagsTweak(enable), "");
-            await ChangeLedger.AddAsync(entry);
-            HagsStatus.Text = "Estado atual: " + GraphicsService.DescribeHags();
-            HagsDetails.Text = $"{(enable ? "Ativação" : "Desativação")} de HAGS: {entry.StateLabel}" +
-                (string.IsNullOrEmpty(entry.Error) ? ". Reinicie para aplicar." : " - " + entry.Error);
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            HagsDetails.Text = "Falha ao ajustar HAGS: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async void ApplyVisualEffects_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var answer = MessageBox.Show(this,
-            "Aplicar efeitos visuais de melhor desempenho?\n\n" +
-            "Animações e transparência serão desligadas. Tudo fica reversível no histórico.",
-            "Efeitos visuais", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        SetBusy(true, "Aplicando efeitos visuais...");
-        try
-        {
-            var executor = new RegistryValueExecutor();
-            var entries = new List<ChangeEntry>();
-            var failures = new List<string>();
-            foreach (var tweak in VisualEffectsService.BuildPerformanceTweaks())
-            {
-                try
-                {
-                    var entry = await executor.ApplyAsync(tweak, "");
-                    await ChangeLedger.AddAsync(entry);
-                    entries.Add(entry);
-                }
-                catch (Exception ex)
-                {
-                    AppLog.Error($"Falha ao aplicar {tweak.Name}", ex);
-                    failures.Add($"• {tweak.Name}: {ex.Message}");
-                }
-            }
-            VisualEffectsDetails.Text =
-                $"{entries.Count(entry => entry.State == ChangeStatus.Verified)} aplicado(s), " +
-                $"{entries.Count(entry => entry.State == ChangeStatus.Failed)} falha(s). " +
-                "Reinicie o Explorer para ver o efeito." +
-                (failures.Count == 0 ? "" : "\nNão aplicados:\n" + string.Join("\n", failures));
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            VisualEffectsDetails.Text = "Falha ao aplicar efeitos: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async void RestoreVisualEffects_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var entries = (await ChangeLedger.ReadAsync())
-            .Where(entry => entry.Category == VisualEffectsService.Category && entry.CanRestore)
-            .OrderByDescending(entry => entry.CreatedAt).ToArray();
-        if (entries.Length == 0)
-        {
-            VisualEffectsDetails.Text = "Nada para restaurar.";
-            return;
-        }
-
-        var answer = MessageBox.Show(this,
-            $"Restaurar {entries.Length} efeito(s) visual(is) ao estado original?",
-            "Restaurar efeitos", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        SetBusy(true, "Restaurando efeitos visuais...");
-        try
-        {
-            var restored = 0;
-            var pending = 0;
-            foreach (var entry in entries)
-            {
-                var result = await new RestoreService().RestoreAsync(entry.Id);
-                if (result.Success) restored++; else pending++;
-            }
-            VisualEffectsDetails.Text = $"{restored} restaurado(s), {pending} pendente(s). Reinicie o Explorer.";
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            VisualEffectsDetails.Text = "Falha ao restaurar efeitos: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private void ScanStartup_Click(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var entries = StartupService.ReadRunEntries();
-            StartupList.ItemsSource = entries
-                .Select(entry => new StartupItem(entry, ElevationService.IsElevated)).ToArray();
-            var folderFiles = StartupService.ReadStartupFolderFiles();
-            StartupDetails.Text = $"{entries.Count} entrada(s) no registro. Desmarque o que quiser desativar." +
-                (folderFiles.Count > 0
-                    ? "\n\nNa pasta Inicializar (não alterado aqui):\n• " +
-                      string.Join("\n• ", folderFiles.Select(Path.GetFileName))
-                    : "");
-        }
-        catch (Exception ex)
-        {
-            StartupDetails.Text = "Falha ao analisar a inicialização: " + ex.Message;
-        }
-    }
-
-    private async void DisableStartup_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var items = (StartupList.ItemsSource as IEnumerable<StartupItem> ?? Array.Empty<StartupItem>())
-            .Where(item => !item.IsSelected).ToArray();
-        if (items.Length == 0)
-        {
-            MessageBox.Show(this, "Desmarque ao menos um item para desativar.", "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        var answer = MessageBox.Show(this,
-            "Desativar da inicialização:\n\n• " + string.Join("\n• ", items.Select(item => item.Name)) +
-            "\n\nCada valor removido tem backup e pode ser restaurado no histórico. Continuar?",
-            "Desativar inicialização", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        SetBusy(true, "Desativando entradas de inicialização...");
-        try
-        {
-            var executor = new RegistryValueExecutor();
-            var entries = new List<ChangeEntry>();
-            foreach (var item in items)
-            {
-                var entry = await executor.ApplyAsync(StartupService.BuildDisableTweak(item.Entry), "");
-                await ChangeLedger.AddAsync(entry);
-                entries.Add(entry);
-            }
-            StartupDetails.Text =
-                $"{entries.Count(entry => entry.State == ChangeStatus.Verified)} desativado(s), " +
-                $"{entries.Count(entry => entry.State == ChangeStatus.Failed)} falha(s).";
-            await RefreshHistoryAsync();
-            ScanStartup_Click(this, new RoutedEventArgs());
-        }
-        catch (Exception ex)
-        {
-            StartupDetails.Text = "Falha ao desativar: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async void RunBenchmark_Click(object sender, RoutedEventArgs e)
-    {
-        if (_benchmarkRunning || _isBusy) return;
-        var presentMon = PresentMonPath.Text.Trim();
-        var process = BenchmarkProcess.Text.Trim();
-        if (!File.Exists(presentMon))
-        {
-            BenchmarkDetails.Text = "Informe o caminho do PresentMon.exe. Ele não é baixado automaticamente.";
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(process))
-        {
-            BenchmarkDetails.Text = "Informe o processo do jogo, sem .exe.";
-            return;
-        }
-
-        _benchmarkRunning = true;
-        RunBenchmarkButton.IsEnabled = false;
-        SetBusy(true, "Medindo 60 s de frametime...");
-        try
-        {
-            var result = await BenchmarkService.RunAsync(presentMon, process, TimeSpan.FromSeconds(60));
-            await BenchmarkService.AddRecordAsync(result, process);
-            BenchmarkDetails.Text = result.Summary;
-        }
-        catch (Exception ex)
-        {
-            BenchmarkDetails.Text = "Falha no benchmark: " + ex.Message;
-        }
-        finally
-        {
-            _benchmarkRunning = false;
-            RunBenchmarkButton.IsEnabled = true;
-            SetBusy(false);
-        }
-    }
-
-    private async void RunABBenchmark_Click(object sender, RoutedEventArgs e)
-    {
-        if (_benchmarkRunning || _isBusy) return;
-        var presentMon = PresentMonPath.Text.Trim();
-        var process = BenchmarkProcess.Text.Trim();
-        if (!File.Exists(presentMon))
-        {
-            BenchmarkDetails.Text = "Informe o caminho do PresentMon.exe. Ele não é baixado automaticamente.";
-            return;
-        }
-        if (string.IsNullOrWhiteSpace(process))
-        {
-            BenchmarkDetails.Text = "Informe o processo do jogo, sem .exe.";
-            return;
-        }
-
-        var selectedTweaks = (SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>
-                              ?? Array.Empty<SessionTweakItem>())
-            .Where(item => item.IsSelected).Select(item => item.Tweak).ToArray();
-        if (selectedTweaks.Length == 0)
-        {
-            BenchmarkDetails.Text = "Marque ao menos um ajuste de sessão para o teste A/B.";
-            return;
-        }
-
-        var recovery = await RecoveryService.InspectAsync();
-        if (recovery.HasPending)
-        {
-            BenchmarkDetails.Text = "Já existe sessão pendente. Encerre e restaure antes do A/B, para não misturar as medições.";
-            return;
-        }
-
-        _benchmarkRunning = true;
-        RunBenchmarkButton.IsEnabled = false;
-        RunABBenchmarkButton.IsEnabled = false;
-        SetBusy(true, "A/B: 30 s sem sessão, depois 30 s com sessão. Mantenha o jogo na mesma cena...");
-        try
-        {
-            var comparison = await BenchmarkService.RunComparisonAsync(
-                presentMon, process, selectedTweaks, TimeSpan.FromSeconds(30));
-            await BenchmarkService.AddRecordAsync(comparison.Baseline, process + " (A/B sem sessão)");
-            await BenchmarkService.AddRecordAsync(comparison.WithSession, process + " (A/B com sessão)");
-            BenchmarkDetails.Text = comparison.Summary +
-                "\n\n" + comparison.SessionMessage +
-                "\nA sessão foi encerrada e restaurada ao final do teste B.";
-            await RefreshSessionUiAsync();
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            BenchmarkDetails.Text = "Falha no A/B: " + ex.Message +
-                "\nSe a sessão tiver sido aberta, ela é encerrada no próprio fluxo; confira o histórico.";
-        }
-        finally
-        {
-            _benchmarkRunning = false;
-            RunBenchmarkButton.IsEnabled = true;
-            RunABBenchmarkButton.IsEnabled = true;
-            SetBusy(false);
-        }
-    }
-
-    private async void RefreshBenchmarkHistory_Click(object sender, RoutedEventArgs e) =>
-        await RefreshBenchmarkHistoryAsync();
-
-    private async Task RefreshBenchmarkHistoryAsync()
-    {
-        try
-        {
-            var records = await BenchmarkService.ListRecordsAsync();
-            BenchmarkDetails.Text = records.Count == 0
-                ? "Nenhuma medição registrada."
-                : "Últimas medições:\n" +
-                  string.Join("\n", records.TakeLast(5).Reverse().Select(record => record.DisplayLine));
-        }
-        catch (Exception ex)
-        {
-            BenchmarkDetails.Text = "Falha ao ler o histórico de benchmark: " + ex.Message;
-        }
-    }
-
-    private void RefreshProcesses_Click(object sender, RoutedEventArgs e)
-    {
-        var processes = Process.GetProcesses();
-        try
-        {
-            var lines = processes
-                .Select(p => { try { return (Name: p.ProcessName, Memory: p.WorkingSet64, Id: p.Id); } catch { return (Name: "", Memory: 0L, Id: 0); } })
-                .Where(p => p.Id > 0).OrderByDescending(p => p.Memory).Take(18)
-                .Select(p => $"{p.Name}  |  PID {p.Id}  |  {p.Memory / 1024d / 1024d:F0} MB");
-            ProcessDetails.Text = string.Join("\n", lines) +
-                "\n\nEsta visualização é somente leitura. Nenhum processo foi encerrado ou alterado.";
-        }
-        catch (Exception ex) { ProcessDetails.Text = "Não foi possível listar os processos: " + ex.Message; }
-        finally
-        {
-            foreach (var process in processes) process.Dispose();
-        }
-    }
-
-    // ---------------------------------------------------------------- sessão de jogo
-
-    private void SessionPreset_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        // Durante o InitializeComponent o handler dispara antes dos campos existirem.
-        if (SessionTweaksList is null || SessionPresetDescription is null) return;
-        var items = SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>;
-        if (items is null) return;
-        var preset = (SessionPreset)Math.Max(0, SessionPresetPicker.SelectedIndex);
-        foreach (var item in items)
-            item.IsSelected = SessionPresets.Includes(preset, item.Tweak.Id);
-        SessionPresetDescription.Text = SessionPresets.Description(preset) +
-            " Desmarcar manualmente continua mandando.";
-        SessionTweaksList.Items.Refresh();
-    }
-
-    private async void StartSession_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-
-        var selectedTweaks = (SessionTweaksList.ItemsSource as IEnumerable<SessionTweakItem>
-                              ?? Array.Empty<SessionTweakItem>())
-            .Where(item => item.IsSelected).Select(item => item.Tweak).ToArray();
-        if (selectedTweaks.Length == 0)
-        {
-            MessageBox.Show(this, "Marque ao menos um ajuste para iniciar a sessão.", "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Information);
-            return;
-        }
-
-        IReadOnlyList<TweakPreview> previews;
-        try { previews = await PreviewSessionAsync(selectedTweaks); }
-        catch (Exception ex) { previews = new[] { new TweakPreview("", "Prévia", "", "erro", ex.Message) }; }
-        var categoryById = new Dictionary<string, string>();
-        foreach (var tweak in selectedTweaks)
-            if (!categoryById.ContainsKey(tweak.Id)) categoryById[tweak.Id] = tweak.Category;
-        var categoryOrder = new List<string>();
-        var linesByCategory = new Dictionary<string, List<string>>();
-        foreach (var preview in previews)
-        {
-            var category = categoryById.TryGetValue(preview.TweakId, out var found) ? found : "Outros";
-            if (!linesByCategory.TryGetValue(category, out var lines))
-            {
-                lines = new List<string>();
-                linesByCategory[category] = lines;
-                categoryOrder.Add(category);
-            }
-            lines.Add("• " + preview.DisplayLine);
-        }
-        var groupedLines = new List<string> { "Prévia dos ajustes (valor atual → desejado):" };
-        foreach (var category in categoryOrder)
-        {
-            groupedLines.Add("");
-            groupedLines.Add(category + ":");
-            groupedLines.AddRange(linesByCategory[category]);
-        }
-        groupedLines.Add("");
-        groupedLines.Add("Cada valor original será salvo em backup antes da alteração.");
-        var previewText = string.Join("\n", groupedLines);
-
-        if (!ShowPreviewDialog("Iniciar modo jogo", previewText)) return;
-
-        SetBusy(true, "Iniciando sessão e gravando backups...");
-        try
-        {
-            var result = await new GamingSessionService().StartAsync(selectedTweaks);
-            MessageBox.Show(this, result.Message, "Lunyx", MessageBoxButton.OK,
-                result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
-            await RefreshSessionUiAsync();
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha ao iniciar sessão", ex);
-            MessageBox.Show(this, "Falha ao iniciar a sessão: " + ex.Message, "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally { SetBusy(false); await RefreshSessionUiAsync(); }
-    }
-
-    private bool ShowPreviewDialog(string title, string text)
-    {
-        var window = new Window
-        {
-            Title = title,
-            Owner = this,
-            Width = 600,
-            Height = 420,
-            Background = new SolidColorBrush(Color.FromRgb(0x0B, 0x0F, 0x16)),
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF5)),
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            ShowInTaskbar = false
-        };
-        var panel = new DockPanel { Margin = new Thickness(18) };
-        var textBox = new TextBox
-        {
-            Text = text,
-            IsReadOnly = true,
-            TextWrapping = TextWrapping.Wrap,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-            Background = new SolidColorBrush(Color.FromRgb(0x0F, 0x17, 0x22)),
-            Foreground = new SolidColorBrush(Color.FromRgb(0xE8, 0xED, 0xF5)),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x22, 0x30, 0x44)),
-            BorderThickness = new Thickness(1),
-            Padding = new Thickness(12),
-            FontSize = 13,
-            CaretBrush = new SolidColorBrush(Color.FromRgb(0x72, 0xE0, 0xC1))
-        };
-        panel.Children.Add(textBox);
-
-        var buttons = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0, 14, 0, 0)
-        };
-        DockPanel.SetDock(buttons, Dock.Bottom);
-        var cancelButton = new Button { Content = "Cancelar" };
-        ApplyButtonStyle(cancelButton, "SecondaryButton");
-        cancelButton.Click += (_, _) => window.DialogResult = false;
-        var startButton = new Button { Content = "Iniciar modo jogo", Margin = new Thickness(10, 0, 0, 0) };
-        ApplyButtonStyle(startButton, "ActionButton");
-        startButton.Click += (_, _) => window.DialogResult = true;
-        buttons.Children.Add(cancelButton);
-        buttons.Children.Add(startButton);
-        panel.Children.Add(buttons);
-        window.Content = panel;
-        return window.ShowDialog() == true;
-    }
-
-    private static async Task<IReadOnlyList<TweakPreview>> PreviewSessionAsync(
-        IReadOnlyList<TweakDefinition> tweaks, CancellationToken cancellationToken = default)
-    {
-        var executors = ExecutorRegistry.CreateDefault();
-        var previews = new List<TweakPreview>();
-        foreach (var tweak in tweaks)
-        {
-            if (!executors.TryGetValue(tweak.Kind, out var executor)) continue;
-            try { previews.Add(await executor.PreviewAsync(tweak, cancellationToken)); }
-            catch (Exception ex) { previews.Add(new TweakPreview(tweak.Id, tweak.Name, "", "erro", ex.Message)); }
-        }
-        return previews;
-    }
-
-    private async void EndSession_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var answer = MessageBox.Show(this,
-            "Encerrar a sessão e restaurar os ajustes temporários ao estado original?\n\nCada valor será restaurado a partir do backup verificado.",
-            "Encerrar Gaming Session", MessageBoxButton.YesNo, MessageBoxImage.Question);
-        if (answer != MessageBoxResult.Yes) return;
-
-        SetBusy(true, "Restaurando ajustes da sessão...");
-        try
-        {
-            var result = await new GamingSessionService().EndAsync();
-            _autoSessionId = null;
-            if (result.Success) _autoPriorityEntries.Clear();
-            MessageBox.Show(this, result.Message, "Lunyx", MessageBoxButton.OK,
-                result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
-            await RefreshSessionUiAsync();
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha ao encerrar sessão", ex);
-            MessageBox.Show(this, "Falha ao encerrar a sessão: " + ex.Message, "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-        finally { SetBusy(false); await RefreshSessionUiAsync(); }
-    }
-
-    private void PickGameExecutable_Click(object sender, RoutedEventArgs e)
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog
-        {
-            Title = "Escolha o executável do jogo",
-            Filter = "Executável (*.exe)|*.exe|Todos os arquivos (*.*)|*.*",
-            CheckFileExists = true
-        };
-        if (dialog.ShowDialog(this) == true)
-        {
-            GameExecutable.Text = dialog.FileName;
-            BenchmarkProcess.Text = Path.GetFileNameWithoutExtension(dialog.FileName);
-        }
-    }
-
-    private async void DiscoverGames_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        SetBusy(true, "Procurando jogos instalados (Steam, Epic, GOG)...");
-        try
-        {
-            var games = await Task.Run(() => GameDiscoveryService.Discover());
-            _discoveredGames.Clear();
-            _discoveredGames.AddRange(games);
-            GameDiscoveryList.ItemsSource = games.Select(game => game.DisplayLine).ToArray();
-            GameProfileDetails.Text = games.Count == 0
-                ? "Nenhum jogo detectado em Steam/Epic/GOG. Use \"Escolher .exe\" para informar o caminho manualmente."
-                : $"{games.Count} jogo(s) detectado(s). Escolha um na lista para preencher executável e processo do benchmark.";
-        }
-        catch (Exception ex)
-        {
-            GameProfileDetails.Text = "Falha ao detectar jogos: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private void GameDiscovery_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (GameExecutable is null || BenchmarkProcess is null || GameProfileDetails is null) return;
-        var index = GameDiscoveryList.SelectedIndex;
-        if (index < 0 || index >= _discoveredGames.Count) return;
-        var game = _discoveredGames[index];
-        GameExecutable.Text = game.ExecutablePath;
-        BenchmarkProcess.Text = Path.GetFileNameWithoutExtension(game.ExecutablePath);
-        GameProfileDetails.Text = $"Selecionado: {game.Name} ({game.Source}).\n{game.ExecutablePath}";
-    }
-
-    private async void ApplyGameProfile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_isBusy) return;
-        var path = GameExecutable.Text.Trim();
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            MessageBox.Show(this, "Informe o caminho completo do executável do jogo.", "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-            return;
-        }
-
-        SetBusy(true, "Aplicando perfil ao jogo...");
-        try
-        {
-            var profile = GameProfileService.Build(path, HighDpiCheck.IsChecked == true);
-            var executors = ExecutorRegistry.CreateDefault();
-            var entries = new List<ChangeEntry>();
-            foreach (var tweak in profile.Tweaks)
-            {
-                var entry = await executors[tweak.Kind].ApplyAsync(tweak, "");
-                await ChangeLedger.AddAsync(entry);
-                entries.Add(entry);
-            }
-
-            GameProfileDetails.Text = "Perfil aplicado para " + profile.Executable + ":\n" +
-                string.Join("\n", entries.Select(entry =>
-                    $"• {entry.Action}: {entry.StateLabel}" +
-                    (string.IsNullOrEmpty(entry.Error) ? "" : " - " + entry.Error))) +
-                "\n\nO fullscreen exclusivo vale no próximo início do jogo; HIGHDPIAWARE após relogin. " +
-                "Restaure individualmente pelo histórico se quiser desfazer.";
-            await RefreshHistoryAsync();
-        }
-        catch (Exception ex)
-        {
-            GameProfileDetails.Text = "Falha ao aplicar o perfil: " + ex.Message;
-        }
-        finally { SetBusy(false); }
-    }
-
-    private async Task RefreshSessionUiAsync()
-    {
-        try
-        {
-            var state = await RecoveryService.InspectAsync();
-            StartSessionButton.IsEnabled = !state.HasPending && !_isBusy;
-            EndSessionButton.IsEnabled = state.HasPending && !_isBusy;
-            SessionStatus.Text = state.HasPending
-                ? state.Summary + " Use \"Encerrar e restaurar\"."
-                : "Nenhuma sessão aberta.";
-
-            var latest = state.Entries.Take(12)
-                .Select(entry => $"{entry.Action}: {entry.StateLabel}")
-                .ToArray();
-            SessionEntriesDetails.Text = latest.Length == 0
-                ? "Nenhum ajuste temporário registrado."
-                : "Últimos ajustes temporários:\n• " + string.Join("\n• ", latest);
-        }
-        catch (Exception ex)
-        {
-            SessionStatus.Text = "Não foi possível ler o estado da sessão: " + ex.Message;
-        }
-    }
-
-    private async Task CheckRecoveryAsync()
-    {
-        try
-        {
-            var state = await RecoveryService.InspectAsync();
-            if (!state.HasPending) return;
-
-            var answer = MessageBox.Show(this,
-                $"Há ajustes temporários de uma sessão anterior que não foi encerrada.\n\n{state.Summary}\n\nDeseja restaurar agora?",
-                "Lunyx - recuperação de sessão", MessageBoxButton.YesNoCancel, MessageBoxImage.Warning);
-
-            if (answer == MessageBoxResult.Yes)
-            {
-                SetBusy(true, "Restaurando ajustes da sessão anterior...");
-                var result = await new GamingSessionService().EndAsync();
-                MessageBox.Show(this, result.Message, "Lunyx", MessageBoxButton.OK,
-                    result.Success ? MessageBoxImage.Information : MessageBoxImage.Warning);
-                await RefreshSessionUiAsync();
-                await RefreshHistoryAsync();
-            }
-            else if (answer == MessageBoxResult.No)
-            {
-                ShowPage("history", "TRANSPARÊNCIA", "Resultados e restauração.",
-                    "Ajustes temporários pendentes. Restaure individualmente quando quiser.");
-            }
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha na recuperação de sessão", ex);
-        }
-        finally { SetBusy(false); await RefreshSessionUiAsync(); }
-    }
-
-    private void RefreshElevationUi()
-    {
-        var visibility = ElevationService.IsElevated ? Visibility.Collapsed : Visibility.Visible;
-        ElevateButton.Visibility = visibility;
-        MaintenanceElevateButton.Visibility = visibility;
-        PrivacyElevateButton.Visibility = visibility;
-        EnableHagsButton.IsEnabled = ElevationService.IsElevated;
-        DisableHagsButton.IsEnabled = ElevationService.IsElevated;
-    }
-
-    private void Elevate_Click(object sender, RoutedEventArgs e)
-    {
-        var path = Environment.ProcessPath;
-        if (string.IsNullOrWhiteSpace(path)) return;
-
-        var app = Application.Current as App;
-        // O novo processo precisa adquirir o mutex; soltamos antes de lançar.
-        app?.ReleaseSingleInstance();
-        try
-        {
-            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "runas" });
-            // Fecha sem o prompt de recuperação: os ajustes continuam válidos na nova instância.
-            _allowClose = true;
-            Application.Current.Shutdown();
-        }
-        catch (Exception ex)
-        {
-            app?.ReacquireSingleInstance();
-            MessageBox.Show(this, "Não foi possível reabrir como administrador: " + ex.Message, "Lunyx",
-                MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    private void OnSessionEnding(object sender, SessionEndingCancelEventArgs e)
-    {
-        try
-        {
-            // Melhor esforço: devolve os ajustes temporários no desligamento/logoff.
-            var finished = Task.Run(() => new GamingSessionService().EndAsync())
-                .Wait(TimeSpan.FromSeconds(8));
-            if (!finished)
-                AppLog.Warn("Encerramento do Windows: a restauração não terminou em 8 s.");
-        }
-        catch (Exception ex)
-        {
-            AppLog.Error("Falha ao restaurar sessão no encerramento do Windows", ex);
-        }
-    }
 
     // ---------------------------------------------------------------- histórico
 
@@ -1952,7 +1129,9 @@ public partial class MainWindow : Window
 
     // ---------------------------------------------------------------- smoke de interface
 
-    public void RenderPagesTo(string directory)
+    public void RenderPagesTo(string directory) => RenderPagesTo(directory, null);
+
+    public void RenderPagesTo(string directory, ICollection<string>? report)
     {
         Directory.CreateDirectory(directory);
         PopulateRenderSampleData();
@@ -1972,6 +1151,65 @@ public partial class MainWindow : Window
             Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
             RenderCurrentPage(Path.Combine(directory, page.Page + ".png"));
             File.WriteAllText(Path.Combine(directory, page.Page + ".txt"), DumpVisibleText());
+            CollectLayoutIssues(page.Page, report);
+        }
+
+        // Estados alternativos: abas trocadas e painéis abertos, que o laço acima não cobre.
+        ShowPage("optimize", "OTIMIZAÇÃO SEGURA", "Remova apenas o que é descartável.",
+            "Pré-visualize a limpeza antes de confirmar qualquer exclusão.");
+        OptimizeTab_Click(OptimizeAdvancedTab, new RoutedEventArgs());
+        RenderState(Path.Combine(directory, "optimize-advanced.png"), "optimize-advanced", report);
+        OptimizeTab_Click(OptimizeSecureTab, new RoutedEventArgs());
+
+        ShowPage("gaming", "MODO JOGO", "Jogue com o PC no modo certo.",
+            "Ajustes temporários de jogo — tudo volta ao normal ao encerrar.");
+        GamingTab_Click(GamingGameTab, new RoutedEventArgs());
+        RenderState(Path.Combine(directory, "gaming-game.png"), "gaming-game", report);
+        GamingTab_Click(GamingBenchTab, new RoutedEventArgs());
+        RenderState(Path.Combine(directory, "gaming-bench.png"), "gaming-bench", report);
+        GamingTab_Click(GamingSessionTab, new RoutedEventArgs());
+    }
+
+    private void RenderState(string path, string name, ICollection<string>? report)
+    {
+        UpdateLayout();
+        Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+        RenderCurrentPage(path);
+        File.WriteAllText(Path.ChangeExtension(path, ".txt"), DumpVisibleText());
+        CollectLayoutIssues(name, report);
+    }
+
+    /// <summary>Checagens que o dump de texto não faz: scroll horizontal e controles sem nome acessível.</summary>
+    private void CollectLayoutIssues(string page, ICollection<string>? report)
+    {
+        if (report is null) return;
+
+        if (PageScroll is not null && PageScroll.ExtentWidth > PageScroll.ViewportWidth + 1)
+        {
+            report.Add($"{page}: scroll horizontal " +
+                       $"({PageScroll.ExtentWidth:F0}px de conteúdo em {PageScroll.ViewportWidth:F0}px)");
+        }
+
+        Walk((DependencyObject)Content);
+
+        void Walk(DependencyObject node)
+        {
+            if (node is FrameworkElement element && element.IsVisible)
+            {
+                var name = System.Windows.Automation.AutomationProperties.GetName(element);
+                if (string.IsNullOrWhiteSpace(name) && element is not Window)
+                {
+                    if (element is Button button && string.IsNullOrWhiteSpace(button.Content as string))
+                        report.Add($"{page}: botão sem nome acessível");
+                    else if (element is TextBox && string.IsNullOrWhiteSpace(name))
+                        report.Add($"{page}: caixa de texto sem nome acessível");
+                    else if (element is ComboBox && string.IsNullOrWhiteSpace(name))
+                        report.Add($"{page}: lista suspensa sem nome acessível");
+                }
+            }
+
+            var children = VisualTreeHelper.GetChildrenCount(node);
+            for (var index = 0; index < children; index++) Walk(VisualTreeHelper.GetChild(node, index));
         }
     }
 
@@ -2016,11 +1254,48 @@ public partial class MainWindow : Window
         DiskSubMetric.Text = "livres de 931 GB";
         CpuLoadMetric.Text = "12%";
         SystemSummary.Text =
-            "Windows 10 Pro 22H2 (build 19045)\nCPU: AMD Ryzen 7 5800X — 16 processadores lógicos\nGPU: NVIDIA GeForce RTX 3070\nMemória: 18,4 GB disponíveis de 32,0 GB\nUnidade C: 412,0 GB livres de 931,0 GB\nInicialização: 14 entradas de execução detectadas\nPlano de energia: Ultimate Performance\nProcessos em execução: 186";
-        NextAction.Text =
-            "Revise o espaço livre e os programas de inicialização. Só recomendamos ajustes quando houver evidência de benefício.";
-        AnalysisDetails.Text = SystemSummary.Text +
-            "\n\nUso momentâneo de CPU: 12,0%\nProcessadores lógicos: 16\nProcessos ativos: 186\nEntradas de inicialização encontradas: 14\n\nProcessos com maior memória:\n• chrome — 1.204 MB\n• dotnet — 412 MB\n• explorer — 188 MB\n• Discord — 176 MB";
+            "Windows 10 Pro 22H2 (build 19045)\nCPU: AMD Ryzen 7 5800X — 16 processadores lógicos\nGPU: NVIDIA GeForce RTX 3070\nMemória: 18,4 GB disponíveis de 32,0 GB\nUnidade C: 412,0 GB livres de 931,0 GB\nInicialização: 14 entradas de execução detectadas\nPlano de energia: Ultimate Performance\nProcessos em execução: 186\n" +
+            "Monitor: Monitor 144 Hz — 1920×1080 @ 60 Hz (painel suporta até 144 Hz nesta resolução)\n" +
+            "RAM/disco: 2 módulo(s) · 32 GB · 2/4 slots · 2133 MT/s (módulos suportam 3600: XMP/EXPO desligado) · dual-channel · C: SSD";
+        var sample = new SystemSnapshot
+        {
+            WindowsName = "Windows 10 Pro",
+            WindowsVersion = "22H2",
+            Build = "19045",
+            CpuName = "AMD Ryzen 7 5800X",
+            LogicalProcessors = 16,
+            CpuLoadPercent = 12,
+            TotalRamGb = 32,
+            AvailableRamGb = 18.4,
+            GpuName = "NVIDIA GeForce RTX 3070",
+            SystemDrive = "C:",
+            DriveTotalGb = 931,
+            DriveFreeGb = 412,
+            StartupEntryCount = 14,
+            PowerPlan = "Ultimate Performance",
+            RunningProcessCount = 186,
+            TopProcesses = new[] { "chrome — 1.204 MB", "dotnet — 412 MB", "explorer — 188 MB", "Discord — 176 MB" },
+            Displays = new[]
+            {
+                new DisplayAudit(@"\\.\DISPLAY1", "Monitor 144 Hz", 1920, 1080, 60, 144, 144, 1920, 1080)
+            },
+            Hardware = new HardwareAudit(
+                new[]
+                {
+                    new MemoryModule("DIMM_A1", "BANK 0", 16, 3600, 2133),
+                    new MemoryModule("DIMM_B1", "BANK 1", 16, 3600, 2133)
+                },
+                4,
+                new DiskAuditInfo("C:", "ADATA Legend 800", "SSD"))
+        };
+        _findings = FindingBuilder.Build(sample);
+        ApplyFindings();
+        AnalysisDetails.Text = BuildTechnicalDetails(sample,
+            "3 app(s) detectado(s): Chrome (1.204 MB), OneDrive (86 MB), Wallpaper Engine (212 MB)");
+        SuspendBackgroundCheck.IsChecked = true;
+        BackgroundAuditDetails.Text =
+            "3 app(s) detectado(s): Chrome (1.204 MB), OneDrive (86 MB), Wallpaper Engine (212 MB). " +
+            "Eles são retomados ao encerrar a sessão.";
         CleanupDetails.Text =
             "Total elegível: 1.842 arquivo(s), 3,7 GB.\nCritério: arquivos com mais de 24 horas.\n\nTudo vem marcado por padrão. Desmarque o que quiser manter e confirme a limpeza.";
         CleanupList.ItemsSource = new[]
@@ -2107,7 +1382,9 @@ public partial class MainWindow : Window
         BenchmarkProcess.Text = "exemplo";
         BenchmarkDetails.Text =
             "Frames: 3600\nFPS médio: 144,0\n1% low: 118,2\n0,1% low: 96,4\n" +
-            "Frametime médio: 6,94 ms\nP99: 8,46 ms\nDesvio padrão: 0,72 ms";
+            "Frametime médio: 6,94 ms\nP99: 8,46 ms\nDesvio padrão: 0,72 ms\n" +
+            "O FPS médio ficou em 144,0, praticamente no limite de 144 Hz. Se o monitor é mais rápido, " +
+            "verifique VSync, cap de FPS no jogo ou no driver antes de comparar ajustes.";
 
         var now = DateTimeOffset.Now;
         var samples = new[]

@@ -85,6 +85,17 @@ public static class BackupService
         return directory;
     }
 
+    public static async Task<string> CreateSuspensionBackupAsync(Guid entryId, SuspendedProcessState state)
+    {
+        var directory = DirectoryFor(entryId);
+        Directory.CreateDirectory(directory);
+        await JsonFile.WriteAtomicAsync(Path.Combine(directory, "suspended-process.json"), state);
+        var manifest = await BuildManifestAsync(entryId, "ProcessSuspension",
+            $"Processo {state.ProcessName} ({state.ProcessId})", "suspended", directory);
+        await WriteManifestAsync(directory, manifest);
+        return directory;
+    }
+
     public static async Task<string> CreateServiceBackupAsync(Guid entryId, ServiceState state)
     {
         var directory = DirectoryFor(entryId);

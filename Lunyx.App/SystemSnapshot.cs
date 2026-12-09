@@ -20,12 +20,35 @@ public sealed class SystemSnapshot
     public IReadOnlyList<string> TopProcesses { get; init; } = Array.Empty<string>();
     public bool IsWindows10 { get; init; }
     public bool IsWindows10EndOfSupport { get; init; }
-    public string Summary => $"{WindowsName} {WindowsVersion} (build {Build})\n" +
-        $"CPU: {CpuName} — {LogicalProcessors} processadores lógicos\n" +
-        $"GPU: {GpuName}\n" +
-        $"Memória: {AvailableRamGb:F1} GB disponíveis de {TotalRamGb:F1} GB\n" +
-        $"Unidade {SystemDrive}: {DriveFreeGb:F1} GB livres de {DriveTotalGb:F1} GB\n" +
-        $"Inicialização: {StartupEntryCount} entradas de execução detectadas\n" +
-        $"Plano de energia: {PowerPlan}\n" +
-        $"Processos em execução: {RunningProcessCount}";
+
+    /// <summary>Modo atual de cada monitor ativo versus o máximo suportado pelo painel.</summary>
+    public IReadOnlyList<DisplayAudit> Displays { get; init; } = Array.Empty<DisplayAudit>();
+
+    /// <summary>Módulos de RAM e tipo do disco do sistema (vazio se o WMI não responder).</summary>
+    public HardwareAudit Hardware { get; init; } = HardwareAudit.Empty;
+
+    public string DisplaySummary => DisplayAuditService.DescribeMain(Displays);
+
+    public string HardwareSummary => Hardware.Describe();
+
+    public string Summary
+    {
+        get
+        {
+            var lines = new List<string>
+            {
+                $"{WindowsName} {WindowsVersion} (build {Build})",
+                $"CPU: {CpuName} — {LogicalProcessors} processadores lógicos",
+                $"GPU: {GpuName}",
+                $"Memória: {AvailableRamGb:F1} GB disponíveis de {TotalRamGb:F1} GB",
+                $"Unidade {SystemDrive}: {DriveFreeGb:F1} GB livres de {DriveTotalGb:F1} GB",
+                $"Inicialização: {StartupEntryCount} entradas de execução detectadas",
+                $"Plano de energia: {PowerPlan}",
+                $"Processos em execução: {RunningProcessCount}"
+            };
+            if (!string.IsNullOrWhiteSpace(DisplaySummary)) lines.Add("Monitor: " + DisplaySummary);
+            if (!string.IsNullOrWhiteSpace(HardwareSummary)) lines.Add("RAM/disco: " + HardwareSummary);
+            return string.Join("\n", lines);
+        }
+    }
 }

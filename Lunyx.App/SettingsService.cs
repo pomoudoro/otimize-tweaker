@@ -1,6 +1,11 @@
 namespace Lunyx.App;
 
-public sealed record AppSettings(bool FirstRunCompleted, DateTimeOffset? FirstRunAt);
+public sealed record AppSettings(
+    bool FirstRunCompleted,
+    DateTimeOffset? FirstRunAt,
+    string? PresentMonPath = null,
+    string? BenchmarkProcess = null,
+    int? SessionPreset = null);
 
 public static class SettingsService
 {

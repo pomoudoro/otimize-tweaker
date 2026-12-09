@@ -11,6 +11,10 @@ permissions:
 jobs:
   release:
     runs-on: windows-latest
+    env:
+      # Opcional: configure estes secrets para assinar o exe e evitar o SmartScreen.
+      SIGNING_CERT_BASE64: ${{ secrets.SIGNING_CERT_BASE64 }}
+      SIGNING_CERT_PASSWORD: ${{ secrets.SIGNING_CERT_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - name: Setup .NET
@@ -19,6 +23,24 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Publish single-file exe
         run: dotnet publish .\Lunyx.App\Lunyx.App.csproj -c Release -r win-x64 --self-contained true /p:PublishSingleFile=true -o .\publish
+      - name: Sign exe (optional)
+        if: ${{ env.SIGNING_CERT_BASE64 != '' }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "signing.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:SIGNING_CERT_BASE64))
+
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Select-Object -First 1 -ExpandProperty FullName
+          if (-not $signtool) { throw "signtool.exe não encontrado no runner." }
+
+          & $signtool sign /fd SHA256 /f $pfx /p $env:SIGNING_CERT_PASSWORD `
+            /tr http://timestamp.digicert.com /td SHA256 .\publish\Lunyx.App.exe
+          if ($LASTEXITCODE -ne 0) { throw "Falha ao assinar o executável." }
+
+          Remove-Item $pfx -Force
+          Get-AuthenticodeSignature .\publish\Lunyx.App.exe | Format-List Status, SignerCertificate
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}

@@ -7,6 +7,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Reduz o exe único autossuficiente (~132 MB) para a distribuição via GitHub Releases. -->
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- WPF publica DLLs nativas ao lado do exe; sem isto a release de um arquivo só não abre. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
   </PropertyGroup>
 
 </Project>

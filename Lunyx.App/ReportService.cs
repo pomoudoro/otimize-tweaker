@@ -43,11 +43,17 @@ public static class ReportService
             Row(html, "CPU", snapshot.CpuName);
             Row(html, "GPU", snapshot.GpuName);
             Row(html, "RAM", $"{snapshot.TotalRamGb:F1} GB ({snapshot.AvailableRamGb:F1} GB disponíveis)");
+            if (!string.IsNullOrWhiteSpace(snapshot.DisplaySummary))
+                Row(html, "Monitor", snapshot.DisplaySummary);
+            if (!string.IsNullOrWhiteSpace(snapshot.HardwareSummary))
+                Row(html, "RAM/disco", snapshot.HardwareSummary);
             Row(html, "Disco do sistema", $"{snapshot.SystemDrive}: {snapshot.DriveFreeGb:F1} GB livres de {snapshot.DriveTotalGb:F1} GB");
             Row(html, "Plano de energia", snapshot.PowerPlan);
             Row(html, "Entradas de inicialização", snapshot.StartupEntryCount.ToString());
             Row(html, "Processos ativos", snapshot.RunningProcessCount.ToString());
             html.AppendLine("</table>");
+            html.AppendLine("<h3>Diagnóstico</h3><pre>" +
+                Escape(string.Join("\n", AnalysisInsights.Build(snapshot))) + "</pre>");
             if (snapshot.TopProcesses.Count > 0)
             {
                 html.AppendLine("<h3>Processos com maior memória</h3><pre>" +

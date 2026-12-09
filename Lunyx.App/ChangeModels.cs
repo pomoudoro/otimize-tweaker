@@ -5,7 +5,7 @@ namespace Lunyx.App;
 
 public enum ChangeScope { Permanent, TemporarySession }
 public enum ChangeReversibility { Reversible, Irreversible, NotApplicable }
-public enum ChangeKind { Informational, RegistryValue, PowerPlan, ServiceStartup, ScheduledTask, FileDeletion, TimerResolution, ProcessPriority }
+public enum ChangeKind { Informational, RegistryValue, PowerPlan, ServiceStartup, ScheduledTask, FileDeletion, TimerResolution, ProcessPriority, ProcessSuspension }
 
 public enum ChangeStatus
 {
@@ -110,6 +110,11 @@ public sealed record ProcessPriorityState(int ProcessId, string ProcessName, str
 {
     public string Canonical => $"priority={Priority};io={IoPriority}";
 }
+
+/// <summary>Processo alvo da suspensão temporária. Os ticks evitam atingir um PID reutilizado.</summary>
+public sealed record SuspendProcessTweakPayload(int ProcessId, string ProcessName, long StartTimeUtcTicks);
+
+public sealed record SuspendedProcessState(int ProcessId, string ProcessName, long StartTimeUtcTicks);
 
 /// <summary>Quanto de evidência existe de que o tweak muda desempenho na prática.</summary>
 public enum TweakEvidence

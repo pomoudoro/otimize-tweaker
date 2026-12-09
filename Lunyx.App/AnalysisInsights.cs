@@ -11,10 +11,22 @@ public static class AnalysisInsights
         {
             $"Seu PC: {s.WindowsName} {s.WindowsVersion} (build {s.Build}), CPU {s.CpuName}, GPU {s.GpuName}"
         };
+
+        if (!string.IsNullOrWhiteSpace(s.DisplaySummary))
+            lines.Add("Monitor: " + s.DisplaySummary);
+        if (!string.IsNullOrWhiteSpace(s.HardwareSummary))
+            lines.Add("RAM/disco: " + s.HardwareSummary);
+
         var alerts = new List<string>();
 
         if (s.IsWindows10EndOfSupport)
             alerts.Add("Seu Windows 10 está fora do suporte padrão. Mantenha os updates de segurança disponíveis e avalie a migração para uma versão com suporte.");
+
+        // Taxa de atualização e resolução: causa imediata de FPS baixo e barata de corrigir.
+        alerts.AddRange(DisplayAuditService.BuildWarnings(s.Displays));
+
+        // RAM em single-channel/XMP desligado e sistema em HDD: explicam stutter e 1% low.
+        alerts.AddRange(s.Hardware.Warnings);
 
         if (s.DriveTotalGb > 0 && s.DriveFreeGb / s.DriveTotalGb < 0.15)
             alerts.Add($"Pouco espaço livre no disco do sistema ({s.SystemDrive}): apenas {s.DriveFreeGb:F1} GB livres de {s.DriveTotalGb:F1} GB. Libere espaço na página Otimizar.");

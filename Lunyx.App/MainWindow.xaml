@@ -1,122 +1,996 @@
 <Window x:Class="Lunyx.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="LUNYX — PC Performance" Height="850" Width="1380"
-        MinHeight="760" MinWidth="1120" WindowStartupLocation="CenterScreen"
-        Background="#0B0F16" Foreground="#E8EDF5" FontFamily="Segoe UI"
+        Title="LUNYX — PC Performance"
+        Height="780" Width="1280"
+        MinHeight="660" MinWidth="1040"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource PageBackground}"
+        Foreground="{StaticResource TextPrimary}"
+        FontFamily="Segoe UI"
+        TextOptions.TextFormattingMode="Display"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Window.Resources>
         <Style x:Key="NavButton" TargetType="Button">
-            <Setter Property="Foreground" Value="#AAB6C8"/><Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderThickness" Value="0"/><Setter Property="HorizontalContentAlignment" Value="Left"/>
-            <Setter Property="Padding" Value="18,13"/><Setter Property="FontSize" Value="14"/>
-            <Setter Property="Cursor" Value="Hand"/><Setter Property="Margin" Value="0,3"/>
-        </Style>
-        <Style x:Key="MetricCard" TargetType="Border">
-            <Setter Property="Background" Value="{StaticResource Panel}"/><Setter Property="CornerRadius" Value="12"/>
-            <Setter Property="Padding" Value="18"/><Setter Property="Margin" Value="0,0,12,0"/>
-        </Style>
-    </Window.Resources>
-    <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="262"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-        <Border Grid.Column="0" Background="#0E151F" BorderBrush="#1D2938" BorderThickness="0,0,1,0">
-            <DockPanel Margin="18,24">
-                <StackPanel DockPanel.Dock="Top">
-                    <StackPanel Orientation="Horizontal" Margin="4,0,0,34">
-                        <Border Width="34" Height="34" CornerRadius="10" Background="#72E0C1">
-                            <TextBlock Text="L" Foreground="#07130F" FontSize="23" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Setter Property="Foreground" Value="#AAB6C8"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="Padding" Value="13,11"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Margin" Value="0,2"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="navBorder" Background="{TemplateBinding Background}" CornerRadius="8"
+                                Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center"/>
                         </Border>
-                        <StackPanel Margin="11,0,0,0" VerticalAlignment="Center">
-                            <TextBlock Text="LUNYX" FontSize="19" FontWeight="Bold" Foreground="#F2F6FC"/>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="navBorder" Property="Background" Value="#141F2C"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="navBorder" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="navBorder" Property="BorderThickness" Value="1"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MetricCard" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Padding" Value="15"/>
+            <Setter Property="Margin" Value="0,0,10,0"/>
+        </Style>
+
+        <DataTemplate x:Key="FindingCardTemplate">
+            <Border Background="{StaticResource Panel}" CornerRadius="12" Margin="0,0,0,10">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="4"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Background="{Binding SeverityBrush}" CornerRadius="12,0,0,12"/>
+                    <StackPanel Grid.Column="1" Margin="16,13,12,13">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{Binding SeverityBackground}" CornerRadius="6" Padding="7,3"
+                                    VerticalAlignment="Center">
+                                <TextBlock Text="{Binding SeverityLabel}" Foreground="{Binding SeverityBrush}"
+                                           FontSize="9" FontWeight="Bold"/>
+                            </Border>
+                            <TextBlock Grid.Column="1" Text="{Binding Title}" Foreground="{StaticResource TextPrimary}"
+                                       FontSize="14" FontWeight="SemiBold" Margin="10,0,0,0"
+                                       VerticalAlignment="Center" TextWrapping="Wrap"/>
+                        </Grid>
+                        <TextBlock Text="{Binding Evidence}" Foreground="{StaticResource TextSecondary}"
+                                   FontSize="12" Margin="0,7,0,0" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding WhyItMatters}" Foreground="{StaticResource TextMuted}"
+                                   FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap" LineHeight="17"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Content="{Binding ActionLabel}" Tag="{Binding}"
+                            Style="{StaticResource SecondaryButton}" Click="FindingAction_Click"
+                            VerticalAlignment="Center" Margin="6,0,14,0" Padding="12,8"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="236"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ============================================================ SIDEBAR -->
+        <Border Grid.Column="0" Background="{StaticResource SidebarBackground}" BorderBrush="#1D2938"
+                BorderThickness="0,0,1,0">
+            <DockPanel Margin="14,20">
+                <StackPanel DockPanel.Dock="Top">
+                    <StackPanel Orientation="Horizontal" Margin="4,0,0,24">
+                        <Border Width="32" Height="32" CornerRadius="10" Background="{StaticResource Accent}">
+                            <TextBlock Text="L" Foreground="#07130F" FontSize="21" FontWeight="Bold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Margin="10,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="LUNYX" FontSize="17" FontWeight="Bold" Foreground="#F2F6FC"/>
                             <TextBlock Text="PC PERFORMANCE" FontSize="9" Foreground="#8090A5"/>
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock Text="MENU PRINCIPAL" Foreground="#63738A" FontSize="10" FontWeight="Bold" Margin="8,0,0,10"/>
-                    <Button x:Name="NavHome" Style="{StaticResource NavButton}" Content="⌂   Visão geral" Click="NavHome_Click" Background="#1B2A37" Foreground="#72E0C1"/>
-                    <Button x:Name="NavAnalyze" Style="{StaticResource NavButton}" Content="◉   Analisar meu PC" Click="NavAnalyze_Click"/>
-                    <Button x:Name="NavOptimize" Style="{StaticResource NavButton}" Content="✧   Otimizar meu PC" Click="NavOptimize_Click"/>
-                    <Button x:Name="NavGaming" Style="{StaticResource NavButton}" Content="▸   Preparar para jogar" Click="NavGaming_Click"/>
-                    <Button x:Name="NavHistory" Style="{StaticResource NavButton}" Content="↺   Resultados" Click="NavHistory_Click"/>
+
+                    <TextBlock Text="MENU" Foreground="#63738A" FontSize="9" FontWeight="Bold" Margin="8,0,0,8"/>
+                    <Button x:Name="NavHome" Style="{StaticResource NavButton}" Content="⌂   Visão geral"
+                            Background="#1B2A37" Foreground="{StaticResource Accent}" Click="NavHome_Click"
+                            AutomationProperties.Name="Visão geral"/>
+                    <Button x:Name="NavAnalyze" Style="{StaticResource NavButton}" Content="◉   Analisar meu PC"
+                            Click="NavAnalyze_Click" AutomationProperties.Name="Analisar meu PC"/>
+                    <Button x:Name="NavOptimize" Style="{StaticResource NavButton}" Content="✧   Otimizar meu PC"
+                            Click="NavOptimize_Click" AutomationProperties.Name="Otimizar meu PC"/>
+                    <Button x:Name="NavGaming" Style="{StaticResource NavButton}" Content="▸   Preparar para jogar"
+                            Click="NavGaming_Click" AutomationProperties.Name="Preparar para jogar"/>
+                    <Button x:Name="NavHistory" Style="{StaticResource NavButton}" Content="↺   Resultados"
+                            Click="NavHistory_Click" AutomationProperties.Name="Resultados e restauração"/>
                 </StackPanel>
-                <Border DockPanel.Dock="Bottom" Background="#141F2C" CornerRadius="10" Padding="13" Margin="0,20,0,0">
+
+                <Border DockPanel.Dock="Bottom" Background="#111A26" CornerRadius="10" Padding="12" Margin="0,18,0,0">
                     <StackPanel>
-                        <TextBlock Text="MODO SEGURO" Foreground="#72E0C1" FontWeight="Bold" FontSize="10"/>
-                        <TextBlock Text="Nenhuma alteração é aplicada sem sua confirmação." Foreground="#9AA8BA" FontSize="11" TextWrapping="Wrap" Margin="0,7,0,0"/>
-                        <Button Content="?  Glossário" Background="Transparent" Foreground="#8C9AAF" BorderThickness="0" HorizontalAlignment="Left" Padding="0,9,0,0" Cursor="Hand" Click="OpenGlossary_Click"/>
-                        <Button Content="⟳  Verificar atualizações" Background="Transparent" Foreground="#8C9AAF" BorderThickness="0" HorizontalAlignment="Left" Padding="0,9,0,0" Cursor="Hand" Click="CheckUpdates_Click"/>
+                        <TextBlock Text="MODO SEGURO" Foreground="{StaticResource Accent}" FontWeight="Bold" FontSize="9"/>
+                        <TextBlock Text="Nada é alterado sem sua confirmação. Toda mudança tem backup."
+                                   Foreground="#9AA8BA" FontSize="10.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   LineHeight="15"/>
+                        <Button Content="?  Glossário" Background="Transparent" Foreground="#8C9AAF"
+                                BorderThickness="0" HorizontalAlignment="Left" Padding="0,8,0,0" Cursor="Hand"
+                                Click="OpenGlossary_Click" AutomationProperties.Name="Abrir glossário"/>
+                        <Button Content="⟳  Verificar atualizações" Background="Transparent" Foreground="#8C9AAF"
+                                BorderThickness="0" HorizontalAlignment="Left" Padding="0,6,0,0" Cursor="Hand"
+                                Click="CheckUpdates_Click" AutomationProperties.Name="Verificar atualizações"/>
                     </StackPanel>
                 </Border>
             </DockPanel>
         </Border>
-        <Grid Grid.Column="1" Margin="34,28,34,24">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <Grid Grid.Row="0" Margin="0,0,0,26">
-                <StackPanel>
-                    <TextBlock x:Name="PageEyebrow" Text="CENTRAL DE CONTROLE" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/>
-                    <TextBlock x:Name="PageTitle" Text="Seu PC, sob controle." FontSize="29" FontWeight="SemiBold" Margin="0,7,0,0"/>
-                    <TextBlock x:Name="PageSubtitle" Text="Entenda o estado do sistema antes de decidir o que otimizar." Foreground="#8C9AAF" FontSize="13" Margin="0,5,0,0"/>
+
+        <!-- ============================================================ CONTEÚDO -->
+        <Grid Grid.Column="1" Margin="28,22,26,16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="0,0,0,18">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock x:Name="PageEyebrow" Text="CENTRAL DE CONTROLE" Style="{StaticResource Eyebrow}"/>
+                    <TextBlock x:Name="PageTitle" Text="Seu PC, sob controle." FontSize="26" FontWeight="SemiBold"
+                               Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    <TextBlock x:Name="PageSubtitle" Text="Entenda o estado do sistema antes de decidir o que otimizar."
+                               Foreground="{StaticResource TextMuted}" FontSize="12.5" Margin="0,4,0,0"
+                               TextWrapping="Wrap"/>
                 </StackPanel>
-                <Border HorizontalAlignment="Right" VerticalAlignment="Center" Background="#14202C" CornerRadius="18" Padding="12,7">
-                    <StackPanel Orientation="Horizontal"><Ellipse Width="7" Height="7" Fill="#72E0C1" VerticalAlignment="Center"/><TextBlock Text="  EXECUÇÃO LOCAL" Foreground="#A8B8C9" FontSize="10" FontWeight="SemiBold"/></StackPanel>
+                <Border Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Background="#14202C" CornerRadius="16" Padding="11,6" Margin="16,0,0,0">
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Width="6" Height="6" Fill="{StaticResource Accent}" VerticalAlignment="Center"/>
+                        <TextBlock Text="EXECUÇÃO LOCAL" Foreground="#A8B8C9" FontSize="9" FontWeight="SemiBold"
+                                   Margin="6,0,0,0"/>
+                    </StackPanel>
                 </Border>
             </Grid>
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                          x:Name="PageScroll" Padding="0,0,4,0">
                 <Grid>
+                    <!-- ==== INÍCIO -->
                     <Grid x:Name="HomePage" Visibility="Visible">
                         <StackPanel>
-                            <Border Background="#142331" CornerRadius="16" Padding="25" Margin="0,0,0,18">
-                                <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Background="{StaticResource PanelAlt}" CornerRadius="14" Padding="22">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="DIAGNÓSTICO INTELIGENTE" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/>
-                                        <TextBlock Text="Descubra o que realmente merece atenção." FontSize="21" FontWeight="SemiBold" Margin="0,9,0,6"/>
-                                        <TextBlock Text="Analise hardware, memória, armazenamento, inicialização e energia. Nenhuma mudança será feita nesta etapa." Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" MaxWidth="620"/>
+                                        <TextBlock Text="PRONTO PARA JOGAR?" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Descubra o que limita seu PC — e resolva o que importa."
+                                                   FontSize="20" FontWeight="SemiBold" Margin="0,7,0,6"
+                                                   TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left"/>
+                                        <TextBlock Text="Monitor, memória, disco e segundo plano. Nenhuma mudança é feita nesta etapa."
+                                                   Foreground="{StaticResource TextSecondary}" FontSize="12"
+                                                   TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                            <Button Content="Preparar sessão de jogo" Style="{StaticResource ActionButton}"
+                                                    Click="NavGaming_Click"/>
+                                            <Button Content="Analisar agora" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="Analyze_Click"/>
+                                        </StackPanel>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="20,0,0,0"><Button Content="Otimizar agora  →" Style="{StaticResource ActionButton}" Click="OpenWizard_Click"/><Button Content="Analisar meu PC" Style="{StaticResource SecondaryButton}" Margin="0,10,0,0" Click="Analyze_Click"/></StackPanel>
+                                    <Border Grid.Column="1" Background="#0E1A24" CornerRadius="12" Padding="16,14"
+                                            VerticalAlignment="Center" Margin="18,0,0,0" Width="190">
+                                        <StackPanel>
+                                            <TextBlock Text="SESSÃO DE JOGO" Foreground="#7C8BA0" FontSize="9"
+                                                       FontWeight="Bold"/>
+                                            <TextBlock Text="Temporária" FontSize="15" FontWeight="SemiBold"
+                                                       Margin="0,5,0,0"/>
+                                            <TextBlock Text="Ajustes aplicados com backup e restaurados ao encerrar."
+                                                       Foreground="#8C9AAF" FontSize="10.5" TextWrapping="Wrap"
+                                                       Margin="0,4,0,0" LineHeight="15"/>
+                                        </StackPanel>
+                                    </Border>
                                 </Grid>
                             </Border>
-                            <UniformGrid Columns="4" Margin="0,0,0,18">
-                                <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="PROCESSADOR" Foreground="#8494A9" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="CpuMetric" Text="—" FontSize="17" FontWeight="SemiBold" Margin="0,9,0,0" TextTrimming="CharacterEllipsis"/><TextBlock Text="Modelo detectado" Foreground="#718198" FontSize="10" Margin="0,4,0,0"/></StackPanel></Border>
-                                <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="MEMÓRIA RAM" Foreground="#8494A9" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="RamMetric" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="RamSubMetric" Text="Aguardando análise" Foreground="#718198" FontSize="10" Margin="0,4,0,0"/></StackPanel></Border>
-                                <Border Style="{StaticResource MetricCard}"><StackPanel><TextBlock Text="ARMAZENAMENTO" Foreground="#8494A9" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="DiskMetric" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock x:Name="DiskSubMetric" Text="Unidade do sistema" Foreground="#718198" FontSize="10" Margin="0,4,0,0"/></StackPanel></Border>
-                                <Border Style="{StaticResource MetricCard}" Margin="0"><StackPanel><TextBlock Text="USO DA CPU" Foreground="#8494A9" FontSize="10" FontWeight="Bold"/><TextBlock x:Name="CpuLoadMetric" Text="—" FontSize="22" FontWeight="SemiBold" Margin="0,7,0,0"/><TextBlock Text="Amostra momentânea" Foreground="#718198" FontSize="10" Margin="0,4,0,0"/></StackPanel></Border>
+
+                            <UniformGrid Columns="4" Margin="0,14,0,14">
+                                <Border Style="{StaticResource MetricCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="PROCESSADOR" Foreground="#8494A9" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="CpuMetric" Text="—" FontSize="16" FontWeight="SemiBold"
+                                                   Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="Modelo detectado" Foreground="#718198" FontSize="9.5"
+                                                   Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="MEMÓRIA RAM" Foreground="#8494A9" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="RamMetric" Text="—" FontSize="20" FontWeight="SemiBold"
+                                                   Margin="0,6,0,0"/>
+                                        <TextBlock x:Name="RamSubMetric" Text="Aguardando análise" Foreground="#718198"
+                                                   FontSize="9.5" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="ARMAZENAMENTO" Foreground="#8494A9" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="DiskMetric" Text="—" FontSize="20" FontWeight="SemiBold"
+                                                   Margin="0,6,0,0"/>
+                                        <TextBlock x:Name="DiskSubMetric" Text="Unidade do sistema" Foreground="#718198"
+                                                   FontSize="9.5" Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource MetricCard}" Margin="0">
+                                    <StackPanel>
+                                        <TextBlock Text="USO DA CPU" Foreground="#8494A9" FontSize="9" FontWeight="Bold"/>
+                                        <TextBlock x:Name="CpuLoadMetric" Text="—" FontSize="20" FontWeight="SemiBold"
+                                                   Margin="0,6,0,0"/>
+                                        <TextBlock Text="Amostra momentânea" Foreground="#718198" FontSize="9.5"
+                                                   Margin="0,3,0,0"/>
+                                    </StackPanel>
+                                </Border>
                             </UniformGrid>
-                            <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="0.8*"/></Grid.ColumnDefinitions>
-                                <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="12" Padding="20" Margin="0,0,12,0"><StackPanel><TextBlock Text="RESUMO DO SISTEMA" FontSize="11" FontWeight="Bold" Foreground="#9AA9BC"/><TextBlock x:Name="SystemSummary" Text="Execute uma análise para visualizar os componentes e o estado atual do Windows." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="22"/></StackPanel></Border>
-                                <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="12" Padding="20"><StackPanel><TextBlock Text="PRÓXIMA AÇÃO" FontSize="11" FontWeight="Bold" Foreground="#9AA9BC"/><TextBlock x:Name="NextAction" Text="Comece pelo diagnóstico. O Lunyx vai separar informações úteis de ajustes desnecessários." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,14" LineHeight="21"/><Button Content="Ver diagnóstico completo" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Click="NavAnalyze_Click"/></StackPanel></Border>
+
+                            <Grid Margin="0,4,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="O QUE MERECE ATENÇÃO" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock Text="Ordenado por impacto. O primeiro item é a próxima ação."
+                                               Foreground="{StaticResource TextMuted}" FontSize="11"
+                                               Margin="0,4,0,0"/>
+                                </StackPanel>
+                                <Button Grid.Column="1" Content="Refazer análise" Style="{StaticResource SecondaryButton}"
+                                        Click="Analyze_Click" VerticalAlignment="Center" Padding="13,8"/>
                             </Grid>
-                            <Border x:Name="FirstStepsCard" Visibility="Collapsed" Background="#142331" CornerRadius="12" Padding="18" Margin="0,18,0,0"><StackPanel><TextBlock Text="PRIMEIROS PASSOS" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Escolha seu objetivo: jogar melhor com ajustes temporários que voltam ao normal ao encerrar, liberar espaço removendo arquivos temporários, ou só analisar seu PC sem alterar nada." Foreground="#A9B7C8" FontSize="12" TextWrapping="Wrap" Margin="0,7,0,0"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Quero jogar melhor" Style="{StaticResource ActionButton}" Click="FirstStepPlay_Click"/><Button Content="Quero liberar espaço" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="FirstStepFreeSpace_Click"/><Button Content="Só analisar meu PC" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="FirstStepAnalyze_Click"/></StackPanel></StackPanel></Border>
-                            <Border Background="#121A26" CornerRadius="12" Padding="18" Margin="0,18,0,0"><StackPanel><TextBlock Text="PRINCÍPIO DO LUNYX" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Otimização não é desativar tudo. É identificar gargalos, aplicar somente o que faz sentido e medir o resultado." Foreground="#A9B7C8" FontSize="12" TextWrapping="Wrap" Margin="0,7,0,0"/></StackPanel></Border>
+
+                            <TextBlock x:Name="FindingsEmpty" Text="Execute uma análise para ver o que merece atenção."
+                                       Foreground="{StaticResource TextMuted}" FontSize="12"
+                                       Background="{StaticResource Panel}" Padding="16" Margin="0,0,0,10"/>
+
+                            <ItemsControl x:Name="FindingsList" ItemTemplate="{StaticResource FindingCardTemplate}"/>
+
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="1.15*"/>
+                                    <ColumnDefinition Width="0.85*"/>
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{StaticResource Panel}" CornerRadius="12"
+                                        Padding="18" Margin="0,0,10,0">
+                                    <StackPanel>
+                                        <TextBlock Text="RESUMO DO SISTEMA" FontSize="10" FontWeight="Bold"
+                                                   Foreground="#9AA9BC"/>
+                                        <TextBlock x:Name="SystemSummary"
+                                                   Text="Execute uma análise para visualizar os componentes e o estado atual do Windows."
+                                                   Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap"
+                                                   Margin="0,12,0,0" LineHeight="20"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Background="{StaticResource Panel}" CornerRadius="12" Padding="18">
+                                    <StackPanel>
+                                        <TextBlock Text="PRÓXIMA AÇÃO" FontSize="10" FontWeight="Bold"
+                                                   Foreground="#9AA9BC"/>
+                                        <TextBlock x:Name="NextAction"
+                                                   Text="Comece pelo diagnóstico. O Lunyx separa o que importa do que é ruído."
+                                                   Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap"
+                                                   Margin="0,12,0,12" LineHeight="19"/>
+                                        <Button x:Name="FindingNextButton" Content="Ver como corrigir"
+                                                Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left"
+                                                Padding="12,8" Click="FindingNext_Click" Visibility="Collapsed"/>
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border x:Name="FirstStepsCard" Visibility="Collapsed" Background="{StaticResource PanelAlt}"
+                                    CornerRadius="12" Padding="18" Margin="0,12,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="PRIMEIROS PASSOS" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock Text="Escolha seu objetivo: jogar melhor com ajustes temporários que voltam ao normal ao encerrar, liberar espaço removendo arquivos temporários, ou só analisar seu PC sem alterar nada."
+                                               Foreground="#A9B7C8" FontSize="11.5" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="Quero jogar melhor" Style="{StaticResource ActionButton}"
+                                                Click="FirstStepPlay_Click"/>
+                                        <Button Content="Quero liberar espaço" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="FirstStepFreeSpace_Click"/>
+                                        <Button Content="Só analisar meu PC" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="FirstStepAnalyze_Click"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
                         </StackPanel>
                     </Grid>
-                    <Grid x:Name="AnalyzePage" Visibility="Collapsed"><StackPanel>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22"><StackPanel><TextBlock Text="ANÁLISE DO COMPUTADOR" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Conheça seu hardware e a condição atual do sistema." FontSize="19" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="A leitura é local e não altera configurações, serviços, registro ou arquivos." Foreground="#91A1B5" FontSize="12"/><Button Content="Executar análise agora" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Margin="0,18,0,0" Click="Analyze_Click"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="RESULTADOS" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/><TextBlock x:Name="AnalysisDetails" Text="Nenhuma análise executada nesta sessão." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="23"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="SNAPSHOT DO SISTEMA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Fotografe o estado e compare com o anterior." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Registra build, plano de energia, espaço livre e os valores do catálogo de sessão. Nenhuma configuração é alterada." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Capturar snapshot" Style="{StaticResource SecondaryButton}" Click="CaptureSnapshot_Click"/><Button Content="Comparar com o anterior" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="CompareSnapshot_Click"/></StackPanel><TextBlock x:Name="SnapshotDetails" Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="22"/></StackPanel></Border>
-                    </StackPanel></Grid>
-                    <Grid x:Name="OptimizePage" Visibility="Collapsed"><StackPanel>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22"><StackPanel><TextBlock Text="LIMPEZA CONTROLADA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Recupere espaço sem apagar seus arquivos pessoais." FontSize="20" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="O Lunyx examina Temp do usuário e do Windows, cache do Windows Update, Delivery Optimization, relatórios de erro, crash dumps, minidumps, logs de CBS/DISM e logs de instalação, sempre com mais de 24 horas. Arquivos em uso ou sem permissão são ignorados." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,18,0,0"><Button Content="Analisar arquivos temporários" Style="{StaticResource SecondaryButton}" Click="ScanCleanup_Click"/><Button x:Name="CleanButton" Content="Limpar selecionados" Style="{StaticResource ActionButton}" Margin="10,0,0,0" IsEnabled="False" Click="Clean_Click"/></StackPanel><ListBox x:Name="CleanupList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" ItemTemplate="{StaticResource CleanupCategoryTemplate}" Margin="0,14,0,0"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><TextBlock x:Name="CleanupDetails" Text="Faça uma análise antes de limpar. Nada será removido durante a varredura." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" LineHeight="23"/></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="ARQUIVOS DUPLICADOS" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Encontre cópias e mova para quarentena." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Agrupa por tamanho e SHA-256, mantém o arquivo mais antigo de cada grupo e move as cópias para a quarentena do Lunyx. Nada é apagado na quarentena." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><TextBox x:Name="DuplicateFolder" AutomationProperties.Name="Pasta para varrer duplicados" Margin="0,14,0,0" Padding="10,8" Background="#0F1722" Foreground="#E8EDF5" BorderBrush="#223044" CaretBrush="#72E0C1"/><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Analisar duplicados" Style="{StaticResource SecondaryButton}" Click="ScanDuplicates_Click"/><Button x:Name="QuarantineButton" Content="Mover para quarentena" Style="{StaticResource ActionButton}" Margin="10,0,0,0" IsEnabled="False" Click="QuarantineDuplicates_Click"/><Button Content="Restaurar quarentena" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="RestoreQuarantine_Click"/><Button Content="Esvaziar quarentena" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="PurgeQuarantine_Click"/></StackPanel><TextBlock x:Name="DuplicateDetails" Text="Escolha uma pasta e analise. A quarentena preserva os arquivos até você decidir esvaziar." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="22"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="MANUTENÇÃO DO SISTEMA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Ações que vão além de apagar arquivo." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Cada ação pede confirmação própria. As irreversíveis avisam antes; as alternáveis podem ser revertidas pelo mesmo painel." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Analisar estado" Style="{StaticResource SecondaryButton}" Click="MaintenanceScan_Click"/><Button x:Name="MaintenanceElevateButton" Content="Reabrir como administrador" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Visibility="Collapsed" Click="Elevate_Click"/><CheckBox x:Name="ResetBaseCheck" Content="DISM: incluir /ResetBase" Foreground="#A4B3C5" VerticalAlignment="Center" Margin="14,0,0,0"/></StackPanel><ListBox x:Name="MaintenanceList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" Margin="0,14,0,0"><ListBox.ItemTemplate><DataTemplate><Border Background="#0F1722" CornerRadius="8" Padding="12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" Foreground="#E8EDF5" FontSize="13" FontWeight="SemiBold"/><TextBlock Text="{Binding RiskLabel}" Foreground="{Binding RiskBrush}" FontSize="9" FontWeight="Bold" Margin="8,3,0,0"/></StackPanel><TextBlock Text="{Binding Description}" Foreground="#8C9AAF" FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding State}" Foreground="#DCE5F0" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding Warning}" Foreground="#F2C98A" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/></StackPanel><Button Grid.Column="1" Content="{Binding ActionLabel}" Tag="{Binding Id}" IsEnabled="{Binding CanRun}" Click="RunMaintenance_Click" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Margin="14,0,0,0" Padding="12,8"/></Grid></Border></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock x:Name="MaintenanceDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="SERVIÇOS E TELEMETRIA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Perfil Gaming Clean reversível." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Cada item tem backup e pode ser restaurado no histórico. Itens que exigem administrador ficam desabilitados sem elevação." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Aplicar selecionados" Style="{StaticResource ActionButton}" Click="ApplyPrivacy_Click"/><Button Content="Restaurar ajustes deste painel" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="RestorePrivacy_Click"/><Button x:Name="PrivacyElevateButton" Content="Reabrir como administrador" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Visibility="Collapsed" Click="Elevate_Click"/></StackPanel><ListBox x:Name="PrivacyList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" Margin="0,14,0,0"><ListBox.ItemTemplate><DataTemplate><Border Background="#0F1722" CornerRadius="8" Padding="12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Top" Margin="0,2,10,0"/><StackPanel Grid.Column="1"><StackPanel Orientation="Horizontal"><TextBlock Text="{Binding Name}" Foreground="#E8EDF5" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Badge}" Foreground="{Binding BadgeBrush}" FontSize="9" FontWeight="Bold" Margin="8,3,0,0"/></StackPanel><TextBlock Text="{Binding Description}" Foreground="#8C9AAF" FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding Impact}" Foreground="#A4B3C5" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/></StackPanel><TextBlock Grid.Column="2" Text="{Binding Group}" Foreground="#63738A" FontSize="9" FontWeight="Bold" Margin="10,2,0,0"/></Grid></Border></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock x:Name="PrivacyDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="REDE" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Estado do TCP e interfaces ativas." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Somente leitura. Os ajustes de Nagle entram na Gaming Session e são restaurados ao encerrar." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><Button Content="Atualizar estado" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RefreshNetwork_Click"/><TextBlock x:Name="NetworkDetails" Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="GRÁFICOS" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="HAGS (agendamento de GPU por hardware)." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Requer reinício. Em alguns sistemas melhora, em outros piora: meça antes/depois. Reversível pelo histórico." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><TextBlock x:Name="HagsStatus" Text="Estado atual: verificando..." Foreground="#DCE5F0" FontSize="13" Margin="0,12,0,0"/><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button x:Name="EnableHagsButton" Content="Ativar HAGS" Style="{StaticResource SecondaryButton}" Click="EnableHags_Click"/><Button x:Name="DisableHagsButton" Content="Desativar HAGS" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="DisableHags_Click"/></StackPanel><TextBlock x:Name="HagsDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="EFEITOS VISUAIS" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Menos animação, mais resposta." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Aplica o modo 'melhor desempenho' e desliga animações e transparência. Reversível pelo histórico." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Aplicar melhor desempenho" Style="{StaticResource ActionButton}" Click="ApplyVisualEffects_Click"/><Button Content="Restaurar efeitos" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="RestoreVisualEffects_Click"/></StackPanel><TextBlock x:Name="VisualEffectsDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="INICIALIZAÇÃO" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Desative programas que abrem junto com o Windows." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Desmarcar remove o valor do Run com backup; reative pelo histórico. Programas da pasta Inicializar são listados, mas não alterados aqui." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button Content="Analisar inicialização" Style="{StaticResource SecondaryButton}" Click="ScanStartup_Click"/><Button Content="Desativar desmarcados" Style="{StaticResource ActionButton}" Margin="10,0,0,0" Click="DisableStartup_Click"/></StackPanel><ListBox x:Name="StartupList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" Margin="0,12,0,0"><ListBox.ItemTemplate><DataTemplate><Border Background="#0F1722" CornerRadius="8" Padding="12"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Top" Margin="0,2,10,0"/><StackPanel Grid.Column="1"><TextBlock Text="{Binding Name}" Foreground="#E8EDF5" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Command}" Foreground="#8C9AAF" FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/></StackPanel><TextBlock Grid.Column="2" Text="{Binding Hive}" Foreground="#63738A" FontSize="9" FontWeight="Bold" Margin="10,2,0,0"/></Grid></Border></DataTemplate></ListBox.ItemTemplate></ListBox><TextBlock x:Name="StartupDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                    </StackPanel></Grid>
-                    <Grid x:Name="GamingPage" Visibility="Collapsed"><StackPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,16"><Button Content="Modo jogo" Style="{StaticResource SecondaryButton}" Click="GamingJump_Click" Tag="session"/><Button Content="Meu jogo" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="GamingJump_Click" Tag="game"/><Button Content="Benchmark" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="GamingJump_Click" Tag="bench"/></StackPanel>
-                        <Border x:Name="GamingSessionPanel" Background="#142331" CornerRadius="14" Padding="22"><StackPanel><TextBlock Text="MODO JOGO (TEMPORÁRIO)" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Jogue com o PC no modo certo." FontSize="20" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Como funciona: 1) inicie o modo jogo; 2) abra seu jogo; 3) ao sair, encerre e tudo volta ao normal. Cada ajuste tem backup antes e é restaurado ao encerrar — se o app fechar, a recuperação acontece na próxima abertura." Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,17,0,0"><Button x:Name="StartSessionButton" Content="Iniciar modo jogo" Style="{StaticResource ActionButton}" Click="StartSession_Click"/><Button x:Name="EndSessionButton" Content="Encerrar e restaurar" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" IsEnabled="False" Click="EndSession_Click"/><Button x:Name="ElevateButton" Content="Reabrir como administrador" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Visibility="Collapsed" Click="Elevate_Click"/></StackPanel><TextBlock x:Name="SessionStatus" Text="Nenhuma sessão aberta." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="AJUSTES DA SESSÃO" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/><TextBlock Text="Os ajustes abaixo são reversíveis e já vêm marcados como recomendados. Desmarque o que não quiser aplicar." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"/><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><TextBlock Text="Perfil da sessão:" Foreground="#9AA9BC" FontSize="12" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/><ComboBox x:Name="SessionPresetPicker" Width="280" Background="#0F1722" Foreground="#E8EDF5" SelectionChanged="SessionPreset_Changed"><ComboBoxItem Content="Competitivo (FPS máximo)" IsSelected="True"/><ComboBoxItem Content="Equilibrado (menos calor/ruído)"/><ComboBoxItem Content="Áudio/produção (protege DPC)"/><ComboBoxItem Content="Personalizado"/></ComboBox></StackPanel><TextBlock x:Name="SessionPresetDescription" Text="Todos os ajustes da sessão marcados, incluindo Ultimate Performance e timer 0,5 ms. Desmarcar manualmente continua mandando." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap" Margin="0,8,0,0"/><TextBlock Text="Rótulos: COMPROVADO = efeito real conhecido · SITUACIONAL = depende do jogo/PC · BAIXO IMPACTO / EVIDÊNCIA FRACA = ganho pequeno ou duvidoso." Foreground="#718198" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"/><ListBox x:Name="SessionTweaksList" Style="{StaticResource PlainList}" ItemContainerStyle="{StaticResource PlainItem}" ItemTemplate="{StaticResource SessionTweakTemplate}" Margin="0,10,0,0"/><TextBlock x:Name="SessionEntriesDetails" Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border x:Name="GameProfilePanel" Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="PERFIL POR JOGO" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="GPU dedicada e fullscreen exclusivo por executável." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Aplica preferência de GPU de alto desempenho e desativa a otimização de fullscreen em janela para um executável. São alterações permanentes, com backup, e aparecem no histórico para restauração individual." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><Grid Margin="0,14,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><TextBox x:Name="GameExecutable" AutomationProperties.Name="Caminho do executável do jogo" Padding="10,8" Background="#0F1722" Foreground="#E8EDF5" BorderBrush="#223044" CaretBrush="#72E0C1"/><Button Grid.Column="1" Content="Escolher .exe" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="PickGameExecutable_Click"/></Grid><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Detectar jogos instalados" Style="{StaticResource SecondaryButton}" Click="DiscoverGames_Click"/></StackPanel><ComboBox x:Name="GameDiscoveryList" Margin="0,10,0,0" Background="#0F1722" Foreground="#E8EDF5" SelectionChanged="GameDiscovery_Changed"/><CheckBox x:Name="HighDpiCheck" Content="Incluir HIGHDPIAWARE (requer relogin)" Foreground="#A4B3C5" Margin="0,10,0,0"/><Button Content="Aplicar perfil ao jogo" Style="{StaticResource ActionButton}" HorizontalAlignment="Left" Margin="0,12,0,0" Click="ApplyGameProfile_Click"/><TextBlock x:Name="GameProfileDetails" Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="22"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="DETECÇÃO AUTOMÁTICA" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Ligar sozinho quando meu jogo abrir." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Escolha o executável do jogo acima e ligue o modo automático: ao abrir o jogo, o Lunyx inicia o modo jogo e dá prioridade ao processo; ao fechar, restaura tudo. Só funciona com o app aberto." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><StackPanel Orientation="Horizontal" Margin="0,14,0,0"><Button x:Name="StartWatchButton" Content="Ligar modo automático" Style="{StaticResource SecondaryButton}" Click="StartWatch_Click"/><Button x:Name="StopWatchButton" Content="Desligar" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="StopWatch_Click" IsEnabled="False"/></StackPanel><TextBlock x:Name="WatchStatus" Text="Modo automático desligado." Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border x:Name="BenchmarkPanel" Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="BENCHMARK" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Meça frametime e compare." FontSize="18" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Requer o PresentMon da Microsoft. Nada é baixado automaticamente. O jogo precisa estar rodando durante a medição." Foreground="#91A1B5" FontSize="12" TextWrapping="Wrap"/><Grid Margin="0,12,0,0"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="PresentMon.exe" Foreground="#9AA9BC" FontSize="10" FontWeight="Bold"/><TextBox x:Name="PresentMonPath" AutomationProperties.Name="Caminho do PresentMon" Margin="0,6,0,0" Padding="8,6" Background="#0F1722" Foreground="#E8EDF5" BorderBrush="#223044" CaretBrush="#72E0C1"/></StackPanel><StackPanel Grid.Column="1" Margin="10,0,0,0"><TextBlock Text="Processo do jogo (sem .exe)" Foreground="#9AA9BC" FontSize="10" FontWeight="Bold"/><TextBox x:Name="BenchmarkProcess" AutomationProperties.Name="Processo do jogo" Margin="0,6,0,0" Padding="8,6" Background="#0F1722" Foreground="#E8EDF5" BorderBrush="#223044" CaretBrush="#72E0C1"/></StackPanel></Grid><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button x:Name="RunBenchmarkButton" Content="Medir 60 s" Style="{StaticResource ActionButton}" Click="RunBenchmark_Click"/><Button x:Name="RunABBenchmarkButton" Content="A/B com/sem sessão (30 s ×2)" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="RunABBenchmark_Click"/><Button Content="Ver histórico" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="RefreshBenchmarkHistory_Click"/></StackPanel><TextBlock x:Name="BenchmarkDetails" Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="20"/></StackPanel></Border>
-                        <Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" Margin="0,16,0,0"><StackPanel><TextBlock Text="PROCESSOS COM MAIOR USO DE MEMÓRIA" Foreground="#9AA9BC" FontSize="11" FontWeight="Bold"/><TextBlock x:Name="ProcessDetails" Text="Atualize a lista para consultar os processos em execução." Foreground="#DCE5F0" FontSize="13" TextWrapping="Wrap" Margin="0,14,0,0" LineHeight="22"/><Button Content="Atualizar processos" Style="{StaticResource SecondaryButton}" HorizontalAlignment="Left" Margin="0,14,0,0" Click="RefreshProcesses_Click"/></StackPanel></Border>
-                    </StackPanel></Grid>
-                    <Grid x:Name="HistoryPage" Visibility="Collapsed"><Border Background="{StaticResource Panel}" CornerRadius="14" Padding="22" VerticalAlignment="Top"><DockPanel><StackPanel DockPanel.Dock="Top"><TextBlock Text="RESULTADOS E RESTAURAÇÃO" Foreground="#72E0C1" FontSize="10" FontWeight="Bold"/><TextBlock Text="Histórico transparente." FontSize="20" FontWeight="SemiBold" Margin="0,8,0,6"/><TextBlock Text="Cada alteração só pode ser restaurada individualmente, quando existe backup verificado do estado original. Ações irreversíveis continuam irreversíveis." Foreground="#A4B3C5" FontSize="12" TextWrapping="Wrap" LineHeight="20"/><TextBlock x:Name="HistorySummary" Foreground="#DCE5F0" FontSize="13" Margin="0,14,0,0"/><StackPanel Orientation="Horizontal" Margin="0,12,0,0"><Button Content="Verificar estado" Style="{StaticResource SecondaryButton}" Click="VerifyHistory_Click"/><Button Content="Exportar backups" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="ExportBackups_Click"/><Button Content="Exportar relatório (HTML)" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="ExportReport_Click"/><Button Content="Limpar backups antigos" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="PruneBackups_Click"/></StackPanel><ComboBox x:Name="HistoryFilter" Width="220" HorizontalAlignment="Left" Margin="0,10,0,0" Background="#0F1722" Foreground="#E8EDF5" SelectionChanged="HistoryFilter_Changed"><ComboBoxItem Content="Todos" IsSelected="True"/><ComboBoxItem Content="Temporárias"/><ComboBoxItem Content="Permanentes"/><ComboBoxItem Content="Restauráveis"/><ComboBoxItem Content="Conflitos"/><ComboBoxItem Content="Restauradas"/></ComboBox><TextBlock x:Name="HistoryCheckDetails" Foreground="#A9B7C8" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0"/></StackPanel><TextBlock x:Name="HistoryFooter" DockPanel.Dock="Bottom" Foreground="#7D8CA0" FontSize="11" TextWrapping="Wrap" Margin="0,10,0,0"/><ListBox x:Name="HistoryList" Background="Transparent" BorderThickness="0" Margin="0,14,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"><ListBox.ItemContainerStyle><Style TargetType="ListBoxItem"><Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,0,0,8"/><Setter Property="Focusable" Value="False"/></Style></ListBox.ItemContainerStyle><ListBox.ItemTemplate><DataTemplate><Border Background="#0F1722" CornerRadius="10" Padding="14"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="{Binding Headline}" Foreground="#E8EDF5" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding Meta}" Foreground="#8C9AAF" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding Details}" Foreground="#A9B7C8" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/><TextBlock Text="{Binding Error}" Foreground="#F0A6A6" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/></StackPanel><Button Grid.Column="1" Content="Restaurar" Tag="{Binding EntryId}" IsEnabled="{Binding CanRestore}" Click="RestoreEntry_Click" Style="{StaticResource SecondaryButton}" VerticalAlignment="Center" Margin="14,0,0,0" Padding="12,8"/></Grid></Border></DataTemplate></ListBox.ItemTemplate></ListBox></DockPanel></Border></Grid>
+
+                    <!-- ==== DIAGNÓSTICO -->
+                    <Grid x:Name="AnalyzePage" Visibility="Collapsed">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardPanel}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Text="ANÁLISE DO COMPUTADOR" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Conheça seu hardware e a condição atual do sistema."
+                                                   FontSize="17" FontWeight="SemiBold" Margin="0,7,0,5" TextWrapping="Wrap"/>
+                                        <TextBlock Text="A leitura é local e não altera configurações, serviços, registro ou arquivos."
+                                                   Style="{StaticResource BodyText}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="Executar análise" Style="{StaticResource ActionButton}"
+                                            VerticalAlignment="Center" Margin="16,0,0,0" Click="Analyze_Click"/>
+                                </Grid>
+                            </Border>
+
+                            <Grid Margin="0,18,0,10">
+                                <TextBlock Text="O QUE MERECE ATENÇÃO" Style="{StaticResource Eyebrow}"/>
+                            </Grid>
+                            <TextBlock x:Name="FindingsEmptyAnalyze"
+                                       Text="Nenhuma análise executada nesta sessão. Clique em Executar análise."
+                                       Foreground="{StaticResource TextMuted}" FontSize="12"
+                                       Background="{StaticResource Panel}" Padding="16"/>
+                            <ItemsControl x:Name="FindingsListAnalyze"
+                                          ItemTemplate="{StaticResource FindingCardTemplate}"/>
+
+                            <Expander Style="{StaticResource DarkExpander}" Margin="0,4,0,0">
+                                <Expander.Header>
+                                    <TextBlock Text="Detalhes técnicos da leitura" Foreground="{StaticResource TextSecondary}"
+                                               FontSize="12" FontWeight="SemiBold"/>
+                                </Expander.Header>
+                                <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="16">
+                                    <TextBlock x:Name="AnalysisDetails"
+                                               Text="Os detalhes aparecem depois da primeira análise."
+                                               Foreground="#C7D3E1" FontSize="11.5" TextWrapping="Wrap" LineHeight="19"/>
+                                </Border>
+                            </Expander>
+
+                            <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                <StackPanel>
+                                    <TextBlock Text="SNAPSHOT DO SISTEMA" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock Text="Fotografe o estado e compare com o anterior." FontSize="15"
+                                               FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                    <TextBlock Text="Registra build, plano de energia, espaço livre e os valores do catálogo de sessão. Nenhuma configuração é alterada."
+                                               Style="{StaticResource BodyText}"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                        <Button Content="Capturar snapshot" Style="{StaticResource SecondaryButton}"
+                                                Click="CaptureSnapshot_Click"/>
+                                        <Button Content="Comparar com o anterior" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="CompareSnapshot_Click"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="SnapshotDetails" Foreground="#DCE5F0" FontSize="11.5"
+                                               TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="19"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ==== OTIMIZAR -->
+                    <Grid x:Name="OptimizePage" Visibility="Collapsed">
+                        <StackPanel>
+                            <Border Style="{StaticResource CardPanel}">
+                                <StackPanel>
+                                    <TextBlock Text="LIMPEZA CONTROLADA" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock Text="Recupere espaço sem apagar seus arquivos pessoais." FontSize="17"
+                                               FontWeight="SemiBold" Margin="0,7,0,5" TextWrapping="Wrap"/>
+                                    <TextBlock Text="Temporários, cache e duplicados com prévia antes de qualquer exclusão. Arquivos em uso são ignorados."
+                                               Style="{StaticResource BodyText}"/>
+                                </StackPanel>
+                            </Border>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,14,0,12">
+                                <Button x:Name="OptimizeSecureTab" Content="Limpeza segura"
+                                        Style="{StaticResource SegmentButton}" Tag="secure"
+                                        Click="OptimizeTab_Click" Background="#17352F"
+                                        Foreground="{StaticResource Accent}"/>
+                                <Button x:Name="OptimizeAdvancedTab" Content="Avançado" Style="{StaticResource SegmentButton}"
+                                        Tag="advanced" Click="OptimizeTab_Click"/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="OptimizeSecureGroup">
+                                <Border Style="{StaticResource CardPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="ARQUIVOS TEMPORÁRIOS" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="O que pode ser apagado sem drama." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Temp do usuário e do Windows, cache do Windows Update, Delivery Optimization, relatórios de erro e logs antigos (mais de 24 horas)."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,13,0,0">
+                                            <Button Content="Analisar temporários" Style="{StaticResource SecondaryButton}"
+                                                    Click="ScanCleanup_Click"/>
+                                            <Button x:Name="CleanButton" Content="Limpar selecionados"
+                                                    Style="{StaticResource ActionButton}" Margin="10,0,0,0"
+                                                    IsEnabled="False" Click="Clean_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="CleanupList" Style="{StaticResource PlainList}"
+                                                 ItemContainerStyle="{StaticResource PlainItem}"
+                                                 ItemTemplate="{StaticResource CleanupCategoryTemplate}"
+                                                 Margin="0,12,0,0"/>
+                                        <TextBlock x:Name="CleanupDetails"
+                                                   Text="Faça uma análise antes de limpar. Nada será removido durante a varredura."
+                                                   Foreground="#DCE5F0" FontSize="11.5" TextWrapping="Wrap"
+                                                   Margin="0,10,0,0" LineHeight="19"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="ARQUIVOS DUPLICADOS" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Encontre cópias e mova para quarentena." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Agrupa por tamanho e SHA-256, mantém o arquivo mais antigo e move as cópias para a quarentena. Nada é apagado na quarentena."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <TextBox x:Name="DuplicateFolder" AutomationProperties.Name="Pasta para varrer duplicados"
+                                                 Margin="0,12,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="Analisar duplicados" Style="{StaticResource SecondaryButton}"
+                                                    Click="ScanDuplicates_Click"/>
+                                            <Button x:Name="QuarantineButton" Content="Mover para quarentena"
+                                                    Style="{StaticResource ActionButton}" Margin="10,0,0,0"
+                                                    IsEnabled="False" Click="QuarantineDuplicates_Click"/>
+                                            <Button Content="Restaurar quarentena" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="RestoreQuarantine_Click"/>
+                                            <Button Content="Esvaziar quarentena" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="PurgeQuarantine_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="DuplicateDetails"
+                                                   Text="Escolha uma pasta e analise. A quarentena preserva os arquivos até você decidir esvaziar."
+                                                   Foreground="#DCE5F0" FontSize="11.5" TextWrapping="Wrap"
+                                                   Margin="0,12,0,0" LineHeight="19"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel x:Name="OptimizeAdvancedGroup" Visibility="Collapsed">
+                                <Border Style="{StaticResource CardPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="MANUTENÇÃO DO SISTEMA" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Ações que vão além de apagar arquivo." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Cada ação pede confirmação própria. As irreversíveis avisam antes; as alternáveis podem ser revertidas pelo mesmo painel."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Analisar estado" Style="{StaticResource SecondaryButton}"
+                                                    Click="MaintenanceScan_Click"/>
+                                            <Button x:Name="MaintenanceElevateButton" Content="Reabrir como administrador"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Visibility="Collapsed" Click="Elevate_Click"/>
+                                            <CheckBox x:Name="ResetBaseCheck" Content="DISM: incluir /ResetBase"
+                                                      VerticalAlignment="Center" Margin="14,0,0,0"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="MaintenanceList" Style="{StaticResource PlainList}"
+                                                 ItemContainerStyle="{StaticResource PlainItem}" Margin="0,12,0,0">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0F1722" CornerRadius="8" Padding="12">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <StackPanel>
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Name}" Foreground="#E8EDF5"
+                                                                               FontSize="12.5" FontWeight="SemiBold"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding RiskLabel}"
+                                                                               Foreground="{Binding RiskBrush}" FontSize="9"
+                                                                               FontWeight="Bold" Margin="8,2,0,0"/>
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding Description}" Foreground="#8C9AAF"
+                                                                           FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding State}" Foreground="#DCE5F0"
+                                                                           FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Warning}" Foreground="{StaticResource Warning}"
+                                                                           FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                            <Button Grid.Column="1" Content="{Binding ActionLabel}"
+                                                                    Tag="{Binding Id}" IsEnabled="{Binding CanRun}"
+                                                                    Click="RunMaintenance_Click"
+                                                                    Style="{StaticResource SecondaryButton}"
+                                                                    VerticalAlignment="Center" Margin="14,0,0,0" Padding="12,7"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock x:Name="MaintenanceDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="SERVIÇOS E TELEMETRIA" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Perfil Gaming Clean reversível." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Cada item tem backup e pode ser restaurado no histórico. Itens que exigem administrador ficam desabilitados sem elevação."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Aplicar selecionados" Style="{StaticResource ActionButton}"
+                                                    Click="ApplyPrivacy_Click"/>
+                                            <Button Content="Restaurar ajustes deste painel" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="RestorePrivacy_Click"/>
+                                            <Button x:Name="PrivacyElevateButton" Content="Reabrir como administrador"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Visibility="Collapsed" Click="Elevate_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="PrivacyList" Style="{StaticResource PlainList}"
+                                                 ItemContainerStyle="{StaticResource PlainItem}" Margin="0,12,0,0">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0F1722" CornerRadius="8" Padding="12">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                      IsEnabled="{Binding CanSelect}" VerticalAlignment="Top"
+                                                                      Margin="0,2,10,0"/>
+                                                            <StackPanel Grid.Column="1">
+                                                                <Grid>
+                                                                    <Grid.ColumnDefinitions>
+                                                                        <ColumnDefinition Width="Auto"/>
+                                                                        <ColumnDefinition Width="*"/>
+                                                                    </Grid.ColumnDefinitions>
+                                                                    <TextBlock Text="{Binding Name}" Foreground="#E8EDF5"
+                                                                               FontSize="12.5" FontWeight="SemiBold"
+                                                                               TextWrapping="Wrap"/>
+                                                                    <TextBlock Grid.Column="1" Text="{Binding Badge}"
+                                                                               Foreground="{Binding BadgeBrush}" FontSize="9"
+                                                                               FontWeight="Bold" Margin="8,2,0,0"/>
+                                                                </Grid>
+                                                                <TextBlock Text="{Binding Description}" Foreground="#8C9AAF"
+                                                                           FontSize="11" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Impact}" Foreground="#A4B3C5"
+                                                                           FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Text="{Binding Group}"
+                                                                       Foreground="#63738A" FontSize="9" FontWeight="Bold"
+                                                                       Margin="10,2,0,0"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock x:Name="PrivacyDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="REDE" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Estado do TCP e interfaces ativas." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Somente leitura. Os ajustes de Nagle entram na sessão de jogo e são restaurados ao encerrar."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <Button Content="Atualizar estado" Style="{StaticResource SecondaryButton}"
+                                                HorizontalAlignment="Left" Margin="0,12,0,0" Click="RefreshNetwork_Click"/>
+                                        <TextBlock x:Name="NetworkDetails" Foreground="#DCE5F0" FontSize="11.5"
+                                                   TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="19"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="HAGS" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Agendamento de GPU por hardware." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Requer reinício. Em alguns sistemas melhora, em outros piora: meça antes e depois. Reversível pelo histórico."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <TextBlock x:Name="HagsStatus" Text="Estado atual: verificando..." Foreground="#DCE5F0"
+                                                   FontSize="12" Margin="0,10,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button x:Name="EnableHagsButton" Content="Ativar HAGS"
+                                                    Style="{StaticResource SecondaryButton}" Click="EnableHags_Click"/>
+                                            <Button x:Name="DisableHagsButton" Content="Desativar HAGS"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Click="DisableHags_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="HagsDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="EFEITOS VISUAIS" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Menos animação, mais resposta." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Aplica o modo 'melhor desempenho' e desliga animações e transparência. Reversível pelo histórico."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Aplicar melhor desempenho" Style="{StaticResource ActionButton}"
+                                                    Click="ApplyVisualEffects_Click"/>
+                                            <Button Content="Restaurar efeitos" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="RestoreVisualEffects_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="VisualEffectsDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="INICIALIZAÇÃO" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Desative programas que abrem junto com o Windows." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Desmarcar remove o valor do Run com backup; reative pelo histórico. Programas da pasta Inicializar são listados, mas não alterados aqui."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button Content="Analisar inicialização" Style="{StaticResource SecondaryButton}"
+                                                    Click="ScanStartup_Click"/>
+                                            <Button Content="Desativar desmarcados" Style="{StaticResource ActionButton}"
+                                                    Margin="10,0,0,0" Click="DisableStartup_Click"/>
+                                        </StackPanel>
+                                        <ListBox x:Name="StartupList" Style="{StaticResource PlainList}"
+                                                 ItemContainerStyle="{StaticResource PlainItem}" Margin="0,10,0,0">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border Background="#0F1722" CornerRadius="8" Padding="12">
+                                                        <Grid>
+                                                            <Grid.ColumnDefinitions>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                                <ColumnDefinition Width="*"/>
+                                                                <ColumnDefinition Width="Auto"/>
+                                                            </Grid.ColumnDefinitions>
+                                                            <CheckBox IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                      IsEnabled="{Binding CanSelect}" VerticalAlignment="Top"
+                                                                      Margin="0,2,10,0"/>
+                                                            <StackPanel Grid.Column="1">
+                                                                <TextBlock Text="{Binding Name}" Foreground="#E8EDF5"
+                                                                           FontSize="12.5" FontWeight="SemiBold"
+                                                                           TextWrapping="Wrap"/>
+                                                                <TextBlock Text="{Binding Command}" Foreground="#8C9AAF"
+                                                                           FontSize="10" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                                            </StackPanel>
+                                                            <TextBlock Grid.Column="2" Text="{Binding Hive}"
+                                                                       Foreground="#63738A" FontSize="9" FontWeight="Bold"
+                                                                       Margin="10,2,0,0"/>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <TextBlock x:Name="StartupDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11.5" TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ==== JOGAR -->
+                    <Grid x:Name="GamingPage" Visibility="Collapsed">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                                <Button x:Name="GamingSessionTab" Content="Sessão" Style="{StaticResource SegmentButton}"
+                                        Tag="session" Click="GamingTab_Click" Background="#17352F"
+                                        Foreground="{StaticResource Accent}"/>
+                                <Button x:Name="GamingGameTab" Content="Meu jogo" Style="{StaticResource SegmentButton}"
+                                        Tag="game" Click="GamingTab_Click"/>
+                                <Button x:Name="GamingBenchTab" Content="Benchmark" Style="{StaticResource SegmentButton}"
+                                        Tag="bench" Click="GamingTab_Click"/>
+                            </StackPanel>
+
+                            <StackPanel x:Name="GamingSessionGroup">
+                                <Border x:Name="GamingSessionPanel" Background="{StaticResource PanelAlt}" CornerRadius="14"
+                                        Padding="20">
+                                    <StackPanel>
+                                        <TextBlock Text="MODO JOGO (TEMPORÁRIO)" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Jogue com o PC no modo certo." FontSize="17" FontWeight="SemiBold"
+                                                   Margin="0,7,0,5"/>
+                                        <TextBlock Text="Inicie a sessão, abra o jogo e encerre ao sair. Cada ajuste tem backup antes e é restaurado ao encerrar — se o app fechar, a recuperação acontece na próxima abertura."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                                            <Button x:Name="StartSessionButton" Content="Iniciar sessão"
+                                                    Style="{StaticResource ActionButton}" Click="StartSession_Click"/>
+                                            <Button x:Name="EndSessionButton" Content="Encerrar e restaurar"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    IsEnabled="False" Click="EndSession_Click"/>
+                                            <Button x:Name="ElevateButton" Content="Reabrir como administrador"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Visibility="Collapsed" Click="Elevate_Click"/>
+                                        </StackPanel>
+                                        <CheckBox x:Name="SuspendBackgroundCheck"
+                                                  Content="Suspender navegadores, sync e atualizadores detectados"
+                                                  Margin="0,12,0,0" Checked="SuspendBackground_Changed"
+                                                  Unchecked="SuspendBackground_Changed"/>
+                                        <TextBlock x:Name="BackgroundAuditDetails"
+                                                   Text="Opcional. Apps suspensos são retomados ao encerrar."
+                                                   Foreground="#718198" FontSize="10.5" TextWrapping="Wrap"
+                                                   Margin="0,4,0,0"/>
+                                        <TextBlock x:Name="SessionStatus" Text="Nenhuma sessão aberta."
+                                                   Foreground="#DCE5F0" FontSize="12" TextWrapping="Wrap"
+                                                   Margin="0,12,0,0"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Expander Style="{StaticResource DarkExpander}" Margin="0,14,0,0">
+                                    <Expander.Header>
+                                        <TextBlock Text="Ajustes da sessão" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="12" FontWeight="SemiBold"/>
+                                    </Expander.Header>
+                                    <Border Background="{StaticResource Panel}" CornerRadius="10" Padding="16">
+                                        <StackPanel>
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="Perfil" Foreground="#9AA9BC" FontSize="12"
+                                                           FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                <ComboBox x:Name="SessionPresetPicker" Width="270"
+                                                          AutomationProperties.Name="Perfil da sessão"
+                                                          SelectionChanged="SessionPreset_Changed">
+                                                    <ComboBoxItem Content="Competitivo (FPS máximo)" IsSelected="True"/>
+                                                    <ComboBoxItem Content="Equilibrado (menos calor/ruído)"/>
+                                                    <ComboBoxItem Content="Áudio/produção (protege DPC)"/>
+                                                    <ComboBoxItem Content="Personalizado"/>
+                                                </ComboBox>
+                                            </StackPanel>
+                                            <TextBlock x:Name="SessionPresetDescription"
+                                                       Text="Todos os ajustes da sessão marcados, incluindo Ultimate Performance e timer 0,5 ms."
+                                                       Foreground="{StaticResource TextMuted}" FontSize="11"
+                                                       TextWrapping="Wrap" Margin="0,8,0,0" LineHeight="17"/>
+                                            <TextBlock Text="COMPROVADO = efeito real conhecido · SITUACIONAL = depende do jogo/PC · BAIXO IMPACTO / EVIDÊNCIA FRACA = ganho pequeno ou duvidoso."
+                                                       Foreground="#63738A" FontSize="10" TextWrapping="Wrap"
+                                                       Margin="0,6,0,0" LineHeight="16"/>
+                                            <ListBox x:Name="SessionTweaksList" Style="{StaticResource PlainList}"
+                                                     ItemContainerStyle="{StaticResource PlainItem}"
+                                                     ItemTemplate="{StaticResource SessionTweakTemplate}"
+                                                     Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="SessionEntriesDetails"
+                                                       Foreground="{StaticResource TextSecondary}" FontSize="11"
+                                                       TextWrapping="Wrap" Margin="0,10,0,0" LineHeight="18"/>
+                                        </StackPanel>
+                                    </Border>
+                                </Expander>
+                            </StackPanel>
+
+                            <StackPanel x:Name="GamingGameGroup" Visibility="Collapsed">
+                                <Border x:Name="GameProfilePanel" Style="{StaticResource CardPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="PERFIL POR JOGO" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="GPU dedicada e fullscreen exclusivo por executável." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Aplica preferência de GPU de alto desempenho e desativa a otimização de fullscreen em janela. Alterações permanentes, com backup e restauração individual."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBox x:Name="GameExecutable"
+                                                     AutomationProperties.Name="Caminho do executável do jogo"/>
+                                            <Button Grid.Column="1" Content="Escolher .exe"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Click="PickGameExecutable_Click"/>
+                                        </Grid>
+                                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                            <Button Content="Detectar jogos instalados" Style="{StaticResource SecondaryButton}"
+                                                    Click="DiscoverGames_Click"/>
+                                        </StackPanel>
+                                        <ComboBox x:Name="GameDiscoveryList" Margin="0,8,0,0"
+                                                  AutomationProperties.Name="Jogos detectados"
+                                                  SelectionChanged="GameDiscovery_Changed"/>
+                                        <CheckBox x:Name="HighDpiCheck" Content="Incluir HIGHDPIAWARE (requer relogin)"
+                                                  Margin="0,10,0,0"/>
+                                        <Button Content="Aplicar perfil ao jogo" Style="{StaticResource ActionButton}"
+                                                HorizontalAlignment="Left" Margin="0,10,0,0"
+                                                Click="ApplyGameProfile_Click"/>
+                                        <TextBlock x:Name="GameProfileDetails" Foreground="#DCE5F0" FontSize="11.5"
+                                                   TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="19"/>
+                                        <TextBlock x:Name="GameDiskDetails" Foreground="{StaticResource TextSecondary}"
+                                                   FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="DETECÇÃO AUTOMÁTICA" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Ligar sozinho quando meu jogo abrir." FontSize="15"
+                                                   FontWeight="SemiBold" Margin="0,7,0,5"/>
+                                        <TextBlock Text="Escolha o executável acima e ligue o modo automático: ao abrir o jogo, o Lunyx inicia a sessão e dá prioridade ao processo; ao fechar, restaura tudo. Só funciona com o app aberto."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button x:Name="StartWatchButton" Content="Ligar modo automático"
+                                                    Style="{StaticResource SecondaryButton}" Click="StartWatch_Click"/>
+                                            <Button x:Name="StopWatchButton" Content="Desligar"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Click="StopWatch_Click" IsEnabled="False"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="WatchStatus" Text="Modo automático desligado."
+                                                   Foreground="#DCE5F0" FontSize="11" TextWrapping="Wrap"
+                                                   Margin="0,10,0,0" LineHeight="18"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Style="{StaticResource CardPanel}" Margin="0,14,0,0">
+                                    <StackPanel>
+                                        <TextBlock Text="PROCESSOS COM MAIOR USO DE MEMÓRIA" FontSize="10"
+                                                   FontWeight="Bold" Foreground="#9AA9BC"/>
+                                        <TextBlock x:Name="ProcessDetails"
+                                                   Text="Atualize a lista para consultar os processos em execução."
+                                                   Foreground="#DCE5F0" FontSize="11.5" TextWrapping="Wrap"
+                                                   Margin="0,10,0,0" LineHeight="19"/>
+                                        <Button Content="Atualizar processos" Style="{StaticResource SecondaryButton}"
+                                                HorizontalAlignment="Left" Margin="0,12,0,0" Click="RefreshProcesses_Click"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <StackPanel x:Name="GamingBenchGroup" Visibility="Collapsed">
+                                <Border x:Name="BenchmarkPanel" Style="{StaticResource CardPanel}">
+                                    <StackPanel>
+                                        <TextBlock Text="BENCHMARK" Style="{StaticResource Eyebrow}"/>
+                                        <TextBlock Text="Meça frametime e compare." FontSize="15" FontWeight="SemiBold"
+                                                   Margin="0,7,0,5"/>
+                                        <TextBlock Text="O jogo precisa estar rodando. O A/B repete rodadas alternadas e informa o ruído — delta menor que o ruído não conta como ganho."
+                                                   Style="{StaticResource BodyText}"/>
+                                        <Grid Margin="0,12,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel>
+                                                <TextBlock Text="PresentMon.exe" Foreground="#9AA9BC" FontSize="9.5"
+                                                           FontWeight="Bold"/>
+                                                <TextBox x:Name="PresentMonPath"
+                                                         AutomationProperties.Name="Caminho do PresentMon"
+                                                         Margin="0,5,0,0"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0">
+                                                <TextBlock Text="Processo do jogo" Foreground="#9AA9BC" FontSize="9.5"
+                                                           FontWeight="Bold"/>
+                                                <Grid Margin="0,5,0,0">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBox x:Name="BenchmarkProcess"
+                                                             AutomationProperties.Name="Processo do jogo"/>
+                                                    <Grid Grid.Column="1" Margin="6,0,0,0">
+                                                        <ComboBox x:Name="BenchmarkProcessPicker" Width="118"
+                                                                  Background="Transparent"
+                                                                  AutomationProperties.Name="Processos com janela aberta"
+                                                                  ToolTip="Processos com janela aberta"
+                                                                  SelectionChanged="BenchmarkProcess_Changed"/>
+                                                        <TextBlock x:Name="BenchmarkProcessHint" Text="processos"
+                                                                   Foreground="{StaticResource TextMuted}" FontSize="10.5"
+                                                                   IsHitTestVisible="False" VerticalAlignment="Center"
+                                                                   HorizontalAlignment="Center" Margin="0,0,14,0"/>
+                                                    </Grid>
+                                                </Grid>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Text="Dica: abra o jogo, escolha o processo na lista ao lado e clique em Medir. O caminho e o processo ficam salvos."
+                                                   Foreground="#63738A" FontSize="10" TextWrapping="Wrap"
+                                                   Margin="0,7,0,0"/>
+                                        <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                            <Button x:Name="RunBenchmarkButton" Content="Medir 60 s"
+                                                    Style="{StaticResource ActionButton}" Click="RunBenchmark_Click"/>
+                                            <Button x:Name="RunABBenchmarkButton" Content="A/B com/sem sessão (15 s × 6)"
+                                                    Style="{StaticResource SecondaryButton}" Margin="10,0,0,0"
+                                                    Click="RunABBenchmark_Click"/>
+                                            <Button Content="Ver histórico" Style="{StaticResource SecondaryButton}"
+                                                    Margin="10,0,0,0" Click="RefreshBenchmarkHistory_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="BenchmarkDetails" Foreground="#DCE5F0" FontSize="11.5"
+                                                   TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="19"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- ==== RESULTADOS -->
+                    <Grid x:Name="HistoryPage" Visibility="Collapsed">
+                        <Border Style="{StaticResource CardPanel}" VerticalAlignment="Top">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top">
+                                    <TextBlock Text="RESULTADOS E RESTAURAÇÃO" Style="{StaticResource Eyebrow}"/>
+                                    <TextBlock Text="Histórico transparente." FontSize="17" FontWeight="SemiBold"
+                                               Margin="0,7,0,5"/>
+                                    <TextBlock Text="Cada alteração só pode ser restaurada individualmente, quando existe backup verificado. Ações irreversíveis continuam irreversíveis."
+                                               Style="{StaticResource BodyText}"/>
+                                    <TextBlock x:Name="HistorySummary" Foreground="#DCE5F0" FontSize="12"
+                                               Margin="0,12,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                        <Button Content="Verificar estado" Style="{StaticResource SecondaryButton}"
+                                                Click="VerifyHistory_Click"/>
+                                        <Button Content="Exportar backups" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="ExportBackups_Click"/>
+                                        <Button Content="Exportar relatório (HTML)" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="ExportReport_Click"/>
+                                        <Button Content="Limpar backups antigos" Style="{StaticResource SecondaryButton}"
+                                                Margin="10,0,0,0" Click="PruneBackups_Click"/>
+                                    </StackPanel>
+                                    <ComboBox x:Name="HistoryFilter" Width="220" HorizontalAlignment="Left"
+                                              AutomationProperties.Name="Filtro do histórico"
+                                              Margin="0,10,0,0" SelectionChanged="HistoryFilter_Changed">
+                                        <ComboBoxItem Content="Todos" IsSelected="True"/>
+                                        <ComboBoxItem Content="Temporárias"/>
+                                        <ComboBoxItem Content="Permanentes"/>
+                                        <ComboBoxItem Content="Restauráveis"/>
+                                        <ComboBoxItem Content="Conflitos"/>
+                                        <ComboBoxItem Content="Restauradas"/>
+                                    </ComboBox>
+                                    <TextBlock x:Name="HistoryCheckDetails" Foreground="#A9B7C8" FontSize="11.5"
+                                               TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                </StackPanel>
+                                <TextBlock x:Name="HistoryFooter" DockPanel.Dock="Bottom" Foreground="#7D8CA0"
+                                           FontSize="10.5" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                                <ListBox x:Name="HistoryList" Background="Transparent" BorderThickness="0"
+                                         Margin="0,12,0,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         ScrollViewer.VerticalScrollBarVisibility="Auto">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Background" Value="Transparent"/>
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="Margin" Value="0,0,0,8"/>
+                                            <Setter Property="Focusable" Value="False"/>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="#0F1722" CornerRadius="10" Padding="13">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Headline}" Foreground="#E8EDF5"
+                                                                   FontSize="12.5" FontWeight="SemiBold"
+                                                                   TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Meta}" Foreground="#8C9AAF" FontSize="11"
+                                                                   Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Details}" Foreground="#A9B7C8" FontSize="11"
+                                                                   Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource Danger}"
+                                                                   FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                                    </StackPanel>
+                                                    <Button Grid.Column="1" Content="Restaurar" Tag="{Binding EntryId}"
+                                                            IsEnabled="{Binding CanRestore}" Click="RestoreEntry_Click"
+                                                            Style="{StaticResource SecondaryButton}" VerticalAlignment="Center"
+                                                            Margin="14,0,0,0" Padding="12,7"/>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
             </ScrollViewer>
-            <TextBlock Grid.Row="2" Text="LUNYX  •  LOCAL-FIRST  •  NENHUMA TELEMETRIA" Foreground="#5F6F84" FontSize="9" Margin="0,16,0,0"/>
+
+            <TextBlock Grid.Row="2" Text="LUNYX  •  LOCAL-FIRST  •  NENHUMA TELEMETRIA" Foreground="#5F6F84"
+                       FontSize="9" Margin="0,12,0,0"/>
         </Grid>
     </Grid>
 </Window>

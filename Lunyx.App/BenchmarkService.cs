@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
+using System.Text.Json.Serialization;
 
 namespace Lunyx.App;
 
@@ -26,27 +27,121 @@ public sealed record BenchmarkRecord(DateTimeOffset At, string Process, Benchmar
 }
 
 /// <summary>Delta A/B: baseline sem sessão versus mesma medição com a sessão aplicada.</summary>
+/// <remarks>
+/// Cada lado é medido em <see cref="Rounds"/> rodadas alternadas. O valor publicado é a
+/// mediana por métrica; o ruído é o maior intervalo entre repetições, em % da mediana.
+/// Um delta menor que o ruído não é tratado como ganho.
+/// </remarks>
 public sealed record BenchmarkComparison(
     DateTimeOffset At,
     BenchmarkResult Baseline,
     BenchmarkResult WithSession,
     string SessionMessage,
-    int TweakCount)
+    int TweakCount,
+    IReadOnlyList<BenchmarkResult>? BaselineRuns = null,
+    IReadOnlyList<BenchmarkResult>? SessionRuns = null)
 {
+    [JsonIgnore]
+    public IReadOnlyList<BenchmarkResult> BaselineSamples => BaselineRuns ?? Array.Empty<BenchmarkResult>();
+
+    [JsonIgnore]
+    public IReadOnlyList<BenchmarkResult> SessionSamples => SessionRuns ?? Array.Empty<BenchmarkResult>();
+
+    /// <summary>Rodadas completas (medição sem sessão + medição com sessão).</summary>
+    [JsonIgnore]
+    public int Rounds => Math.Min(BaselineSamples.Count, SessionSamples.Count);
+
+    [JsonIgnore]
     public double AverageFpsDeltaPercent => Percent(Baseline.AverageFps, WithSession.AverageFps);
+
+    [JsonIgnore]
     public double OnePercentLowDeltaPercent => Percent(Baseline.OnePercentLowFps, WithSession.OnePercentLowFps);
+
+    [JsonIgnore]
     public double PointOnePercentLowDeltaPercent => Percent(Baseline.PointOnePercentLowFps, WithSession.PointOnePercentLowFps);
 
-    public string Summary =>
-        $"A/B em {At.LocalDateTime:dd/MM/yyyy HH:mm} ({TweakCount} ajuste(s) de sessão)\n" +
-        $"Sem sessão: {Baseline.AverageFps:F1} FPS · 1% low {Baseline.OnePercentLowFps:F1} · 0,1% low {Baseline.PointOnePercentLowFps:F1}\n" +
-        $"Com sessão: {WithSession.AverageFps:F1} FPS · 1% low {WithSession.OnePercentLowFps:F1} · 0,1% low {WithSession.PointOnePercentLowFps:F1}\n" +
-        $"Delta: FPS {(AverageFpsDeltaPercent >= 0 ? "+" : "")}{AverageFpsDeltaPercent:F1}% · " +
-        $"1% low {(OnePercentLowDeltaPercent >= 0 ? "+" : "")}{OnePercentLowDeltaPercent:F1}% · " +
-        $"0,1% low {(PointOnePercentLowDeltaPercent >= 0 ? "+" : "")}{PointOnePercentLowDeltaPercent:F1}%";
+    /// <summary>Maior variação entre repetições do FPS médio, em % da mediana. 0 = rodada única.</summary>
+    [JsonIgnore]
+    public double NoiseFloorPercent => Rounds < 2
+        ? 0
+        : Math.Max(SpreadPercent(BaselineSamples, run => run.AverageFps),
+                   SpreadPercent(SessionSamples, run => run.AverageFps));
+
+    [JsonIgnore]
+    public bool WithinNoise => Rounds >= 2 && Math.Abs(AverageFpsDeltaPercent) <= NoiseFloorPercent;
+
+    private static readonly double[] CommonRefreshCaps =
+        { 30, 60, 72, 75, 90, 100, 120, 144, 165, 180, 240, 360 };
+
+    /// <summary>
+    /// Heurística de VSync/cap: FPS médio praticamente idêntico a uma taxa comum de monitor.
+    /// Não prova a causa, por isso o texto pede para verificar — não afirma.
+    /// </summary>
+    [JsonIgnore]
+    public string? FrameCapHint
+    {
+        get
+        {
+            var fps = Baseline.AverageFps;
+            if (fps <= 0) return null;
+            foreach (var cap in CommonRefreshCaps)
+            {
+                if (Math.Abs(fps - cap) / cap > 0.01) continue;
+                return $"O FPS médio ficou em {fps:F1}, praticamente no limite de {cap} Hz. " +
+                       "Se o monitor é mais rápido, verifique VSync, cap de FPS no jogo ou no driver antes de comparar ajustes.";
+            }
+            return null;
+        }
+    }
+
+    [JsonIgnore]
+    public string Verdict => Rounds < 2
+        ? "Medição única: sem estimativa de ruído. Repita o teste para confirmar."
+        : WithinNoise
+            ? "Delta dentro do ruído entre repetições: não há evidência de ganho real neste teste."
+            : AverageFpsDeltaPercent > 0
+                ? "Delta acima do ruído: ganho consistente nas repetições."
+                : "Delta negativo acima do ruído: considere desmarcar estes ajustes.";
+
+    public string Summary
+    {
+        get
+        {
+            var rounds = Math.Max(1, Rounds);
+            var noise = Rounds < 2
+                ? "Ruído entre repetições: não medido (rodada única)"
+                : $"Ruído entre repetições: ±{NoiseFloorPercent:F1}% no FPS médio";
+            return
+                $"A/B em {At.LocalDateTime:dd/MM/yyyy HH:mm} ({TweakCount} ajuste(s), {rounds} rodada(s) por lado)\n" +
+                $"Sem sessão: {Baseline.AverageFps:F1} FPS · 1% low {Baseline.OnePercentLowFps:F1} · 0,1% low {Baseline.PointOnePercentLowFps:F1}\n" +
+                $"Com sessão: {WithSession.AverageFps:F1} FPS · 1% low {WithSession.OnePercentLowFps:F1} · 0,1% low {WithSession.PointOnePercentLowFps:F1}\n" +
+                $"Delta: FPS {(AverageFpsDeltaPercent >= 0 ? "+" : "")}{AverageFpsDeltaPercent:F1}% · " +
+                $"1% low {(OnePercentLowDeltaPercent >= 0 ? "+" : "")}{OnePercentLowDeltaPercent:F1}% · " +
+                $"0,1% low {(PointOnePercentLowDeltaPercent >= 0 ? "+" : "")}{PointOnePercentLowDeltaPercent:F1}%\n" +
+                noise + "\n" + Verdict +
+                (FrameCapHint is null ? "" : "\n" + FrameCapHint);
+        }
+    }
 
     private static double Percent(double before, double after) =>
         before == 0 ? 0 : (after - before) / before * 100d;
+
+    private static double SpreadPercent(IReadOnlyList<BenchmarkResult> runs,
+        Func<BenchmarkResult, double> metric)
+    {
+        if (runs.Count < 2) return 0;
+        var values = runs.Select(metric).ToArray();
+        var median = Median(values);
+        return median <= 0 ? 0 : (values.Max() - values.Min()) / median * 100d;
+    }
+
+    internal static double Median(IEnumerable<double> values)
+    {
+        var sorted = values.OrderBy(value => value).ToArray();
+        if (sorted.Length == 0) return 0;
+        var middle = sorted.Length / 2;
+        return sorted.Length % 2 == 0 ? (sorted[middle - 1] + sorted[middle]) / 2d : sorted[middle];
+    }
 }
 
 public static class BenchmarkService
@@ -188,9 +283,13 @@ public static class BenchmarkService
     public static async Task<IReadOnlyList<BenchmarkRecord>> ListRecordsAsync() =>
         await JsonFile.ReadAsync<BenchmarkRecord[]>(AppPaths.BenchmarkPath) ?? Array.Empty<BenchmarkRecord>();
 
+    /// <summary>Rodadas padrão por lado no A/B. Ímpar para que o teste comece e termine sem sessão.</summary>
+    public const int DefaultRounds = 3;
+
     /// <summary>Compara o mesmo processo sem sessão (A) e com a sessão aplicada (B).</summary>
     public static async Task<BenchmarkComparison> RunComparisonAsync(string presentMonPath, string processName,
-        IReadOnlyList<TweakDefinition> tweaks, TimeSpan durationPerRun, CancellationToken cancellationToken = default)
+        IReadOnlyList<TweakDefinition> tweaks, TimeSpan durationPerRun, int rounds = DefaultRounds,
+        CancellationToken cancellationToken = default)
     {
         // O EndAsync do fluxo restauraria qualquer pendência; por isso o A/B exige sessão limpa.
         if ((await RecoveryService.InspectAsync()).HasPending)
@@ -201,36 +300,80 @@ public static class BenchmarkService
             () => RunAsync(presentMonPath, processName, durationPerRun, cancellationToken),
             selected => session.StartAsync(selected, cancellationToken),
             () => session.EndAsync(cancellationToken: cancellationToken),
-            tweaks, cancellationToken);
+            tweaks, rounds, cancellationToken);
     }
 
-    /// <summary>Núcleo testável do A/B: mede A, abre a sessão, mede B e sempre encerra a sessão.</summary>
+    /// <summary>
+    /// Núcleo testável do A/B: repete N rodadas alternando a ordem (A/B, B/A, A/B…),
+    /// sempre encerra a sessão e publica a mediana com o ruído entre repetições.
+    /// </summary>
     public static async Task<BenchmarkComparison> RunComparisonCoreAsync(
         Func<Task<BenchmarkResult>> measureAsync,
         Func<IReadOnlyList<TweakDefinition>, Task<SessionResult>> startAsync,
         Func<Task<SessionResult>> endAsync,
         IReadOnlyList<TweakDefinition> tweaks,
+        int rounds = DefaultRounds,
         CancellationToken cancellationToken = default)
     {
-        var baseline = await measureAsync();
-        var session = await startAsync(tweaks);
-        BenchmarkResult withSession;
-        try
+        rounds = Math.Clamp(rounds, 1, 5);
+        var baselineRuns = new List<BenchmarkResult>(rounds);
+        var sessionRuns = new List<BenchmarkResult>(rounds);
+        var sessionMessage = "";
+
+        async Task<BenchmarkResult> MeasureWithSessionAsync()
         {
-            withSession = await measureAsync();
+            var session = await startAsync(tweaks);
+            sessionMessage = session.Message;
+            try
+            {
+                return await measureAsync();
+            }
+            finally
+            {
+                // Mesmo se a medição com sessão falhar, a sessão não fica aberta.
+                await endAsync();
+            }
         }
-        finally
+
+        for (var round = 0; round < rounds; round++)
         {
-            // Mesmo se a medição B falhar, a sessão não fica aberta.
-            await endAsync();
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // Alterna a ordem para que deriva térmica/background não favoreça sempre o lado B.
+            if (round % 2 == 1)
+            {
+                sessionRuns.Add(await MeasureWithSessionAsync());
+                baselineRuns.Add(await measureAsync());
+            }
+            else
+            {
+                baselineRuns.Add(await measureAsync());
+                sessionRuns.Add(await MeasureWithSessionAsync());
+            }
         }
 
         var comparison = new BenchmarkComparison(
-            DateTimeOffset.Now, baseline, withSession, session.Message, tweaks.Count);
+            DateTimeOffset.Now,
+            MedianOf(baselineRuns), MedianOf(sessionRuns),
+            sessionMessage, tweaks.Count, baselineRuns, sessionRuns);
         await AddComparisonAsync(comparison);
         cancellationToken.ThrowIfCancellationRequested();
         return comparison;
     }
+
+    private static BenchmarkResult MedianOf(IReadOnlyList<BenchmarkResult> runs) => runs.Count switch
+    {
+        0 => new BenchmarkResult(0, 0, 0, 0, 0, 0, 0),
+        1 => runs[0],
+        _ => new BenchmarkResult(
+            (int)Math.Round(BenchmarkComparison.Median(runs.Select(run => (double)run.Frames))),
+            BenchmarkComparison.Median(runs.Select(run => run.AverageFps)),
+            BenchmarkComparison.Median(runs.Select(run => run.OnePercentLowFps)),
+            BenchmarkComparison.Median(runs.Select(run => run.PointOnePercentLowFps)),
+            BenchmarkComparison.Median(runs.Select(run => run.AverageFrameTimeMs)),
+            BenchmarkComparison.Median(runs.Select(run => run.P99FrameTimeMs)),
+            BenchmarkComparison.Median(runs.Select(run => run.StdDevMs)))
+    };
 
     public static async Task AddComparisonAsync(BenchmarkComparison comparison)
     {

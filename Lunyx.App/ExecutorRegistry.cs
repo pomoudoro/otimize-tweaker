@@ -7,7 +7,8 @@ public static class ExecutorRegistry
             {
                 new RegistryValueExecutor(), new PowerPlanExecutor(),
                 new ServiceStartupExecutor(), new ScheduledTaskExecutor(),
-                new TimerResolutionExecutor(), new ProcessPriorityExecutor()
+                new TimerResolutionExecutor(), new ProcessPriorityExecutor(),
+                new ProcessSuspensionExecutor()
             }
             .ToDictionary(executor => executor.Kind);
 }

@@ -133,7 +133,19 @@ public partial class App : Application
             window.Show();
             window.UpdateLayout();
             Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
-            window.RenderPagesTo(directory);
+            var report = new List<string>();
+            window.RenderPagesTo(directory, report);
+
+            // Segunda passada no menor tamanho suportado: é onde o layout quebra primeiro.
+            window.Width = 1040;
+            window.Height = 660;
+            window.UpdateLayout();
+            Dispatcher.Invoke(() => { }, DispatcherPriority.Loaded);
+            var compact = Path.Combine(directory, "compact");
+            window.RenderPagesTo(compact, report);
+
+            File.WriteAllText(Path.Combine(directory, "layout-report.txt"),
+                report.Count == 0 ? "sem problemas de layout ou acessibilidade" : string.Join("\n", report));
 
             var wizard = new OptimizeWizardWindow
             {
@@ -166,7 +178,7 @@ public partial class App : Application
 
             window.Close();
             AppLog.Info($"UI smoke concluído em {directory}");
-            Shutdown(0);
+            Shutdown(report.Any(line => line.Contains("scroll horizontal")) ? 2 : 0);
         }
         catch (Exception ex)
         {

@@ -28,7 +28,16 @@ public static class SystemInspector
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
 
-    public static async Task<SystemSnapshot> CaptureAsync() => await Task.Run(() =>
+    public static async Task<SystemSnapshot> CaptureAsync(CancellationToken cancellationToken = default)
+    {
+        // O WMI é a parte lenta; roda em paralelo com a leitura dos monitores.
+        var hardwareTask = HardwareAuditService.CaptureAsync(cancellationToken);
+        var displays = DisplayAuditService.Audit();
+        var hardware = await hardwareTask;
+        return await Task.Run(() => CaptureCore(displays, hardware), cancellationToken);
+    }
+
+    private static SystemSnapshot CaptureCore(IReadOnlyList<DisplayAudit> displays, HardwareAudit hardware)
     {
         var cpuName = ReadRegistryString(Registry.LocalMachine, @"HARDWARE\DESCRIPTION\System\CentralProcessor\0", "ProcessorNameString");
         var windowsName = ReadRegistryString(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName") ?? "Windows";
@@ -64,14 +73,15 @@ public static class SystemInspector
                 DriveTotalGb = drive.TotalSize / 1073741824d, DriveFreeGb = drive.AvailableFreeSpace / 1073741824d,
                 StartupEntryCount = startupCount, PowerPlan = powerPlan, RunningProcessCount = processes.Length,
                 TopProcesses = top, IsWindows10 = isWin10,
-                IsWindows10EndOfSupport = isWin10 && DateTime.Today >= new DateTime(2025, 10, 14)
+                IsWindows10EndOfSupport = isWin10 && DateTime.Today >= new DateTime(2025, 10, 14),
+                Displays = displays, Hardware = hardware
             };
         }
         finally
         {
             foreach (var process in processes) process.Dispose();
         }
-    });
+    }
 
     private static string? ReadRegistryString(RegistryKey root, string path, string value)
     {

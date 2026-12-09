@@ -53,8 +53,9 @@ public static class TweakCatalog
             new RegistryTweakPayload("HKCU", @"Software\Microsoft\GameBar", "UseNexusForGameBarEnabled",
                 RegistryValueKind.DWord, 0), TweakEvidence.Situational),
 
-        new("session.background.apps", "Suspender apps em segundo plano", "Sistema",
-            "Impede que apps da Store continuem rodando em segundo plano durante a sessão.",
+        new("session.background.apps", "Bloquear apps da Store em segundo plano", "Sistema",
+            "Impede que apps da Store continuem rodando em segundo plano durante a sessão. " +
+            "Para navegadores e sincronização já abertos, use a opção de suspender apps detectados.",
             ChangeKind.RegistryValue, ChangeScope.TemporarySession, ChangeReversibility.Reversible,
             new RegistryTweakPayload("HKCU",
                 @"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications",
